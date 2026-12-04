@@ -1,0 +1,53 @@
+frontend/public/favicon.svg
+  s_482f92da81ba5d::t_8518be481d8293 1
+frontend/src/components/board.tsx
+  s_482f92da81ba5d::t_eb97dc266d12f7 1-198
+frontend/src/main.tsx
+  s_482f92da81ba5d::t_1d38031343e998 1-18
+frontend/src/components/player-plate.tsx
+  s_482f92da81ba5d::t_409f29c955a42c 1-37
+frontend/src/api.ts
+  s_482f92da81ba5d::t_3b2052dacfeaa9 1-123
+frontend/package.json
+  s_482f92da81ba5d::t_0098bbc91f72da 1-29
+frontend/index.html
+  s_482f92da81ba5d::t_8518be481d8293 1-14
+frontend/src/pages/home.tsx
+  s_482f92da81ba5d::t_b0018aafd14548 1-86
+frontend/vite.config.ts
+  s_482f92da81ba5d::t_8518be481d8293 1-12
+frontend/tsconfig.json
+  s_482f92da81ba5d::t_8518be481d8293 1-17
+.claude/launch.json
+  s_482f92da81ba5d::t_be7fc63de5ad07 1-11
+frontend/src/pages/game-page.tsx
+  s_482f92da81ba5d::t_d7482971157d30 1-187
+frontend/src/seats.ts
+  s_482f92da81ba5d::t_6677410e242407 1-20
+frontend/src/styles.css
+  s_482f92da81ba5d::t_3378118c66489c 1-462
+DECISIONS.md
+  s_482f92da81ba5d::t_8278b029d8a73e 45-47
+frontend/.gitignore
+  s_482f92da81ba5d::t_b02edabb95a61a 1-2
+frontend/pnpm-lock.yaml
+  s_482f92da81ba5d::t_7a61c4f46f22f8 1-798
+frontend/src/use-game.ts
+  s_482f92da81ba5d::t_8b43be94a9a4a5 1-111
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "0870b18d6614ec0b0c8887bf0b738520272f847c",
+  "prompts": {},
+  "sessions": {
+    "s_482f92da81ba5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2170b1df-1c8b-4a26-b2fe-d9e3df615289",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
