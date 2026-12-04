@@ -42,6 +42,9 @@ Handicap, clocks/time control, undo requests, chat, AI opponent, accounts/rating
 - **Alternatives:** local pass-and-play only; both; vs AI.
 - **Why:** it's the real product shape and it exercises the real-time stack. Spectating falls out for free.
 - **Trade-off:** testing needs two browser contexts. Pass-and-play is a nice-to-have on the same API.
+- *Refinement during build:* opening the invite link shows a **Join as White** button rather than auto-joining.
+  Auto-join would hand the seat to whoever (or whatever) opens the link first; one click is a cheap, deliberate
+  confirmation.
 
 ### D6. Anonymous per-seat tokens (no accounts)
 - **Alternatives:** guest accounts with session cookies; full auth.
