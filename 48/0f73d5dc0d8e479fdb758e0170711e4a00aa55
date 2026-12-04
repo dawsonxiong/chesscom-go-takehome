@@ -1,0 +1,37 @@
+backend/internal/game/game_test.go
+  s_482f92da81ba5d::t_0698d6f6acbbc1 1-394
+backend/internal/game/game.go
+  s_482f92da81ba5d::t_fc1ba6caa5a80f 1-255,259-324
+  s_482f92da81ba5d::t_95d9aa959f9553 256-258
+backend/internal/game/score.go
+  s_482f92da81ba5d::t_6c72255ab09a7c 1-214
+backend/go.mod
+  s_482f92da81ba5d::t_d9b59c04fd8cc8 1
+  s_482f92da81ba5d::t_fac76127c37b41 2
+  s_482f92da81ba5d::t_bace1ef11b57c6 3
+backend/internal/game/score_test.go
+  s_482f92da81ba5d::t_177042776a7baf 1-171
+backend/internal/game/board.go
+  s_482f92da81ba5d::t_ea1c79e38e34b8 1-148
+backend/internal/game/property_test.go
+  s_482f92da81ba5d::t_cf94317d520020 1-35,37-74
+  s_482f92da81ba5d::t_e9c891801cac0d 36
+DECISIONS.md
+  s_482f92da81ba5d::t_7149af9c65ab47 63-65,84,86-88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "480f73d5dc0d8e479fdb758e0170711e4a00aa55",
+  "prompts": {},
+  "sessions": {
+    "s_482f92da81ba5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2170b1df-1c8b-4a26-b2fe-d9e3df615289",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
