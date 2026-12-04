@@ -133,3 +133,26 @@ Handicap, clocks/time control, undo requests, chat, AI opponent, accounts/rating
 ### D16. Visual direction — calm and minimal
 Warm wood board, neutral page, subtly shaded stones, side panel with player cards, captures, turn
 indicator, pass/resign. Hover ghost, last-move ring, coordinates, capture fade.
+
+## Made during the build
+
+### D17. Board interaction details
+- **Illegal points explain themselves.** Hovering a ko or suicide point shows a dashed ring and a short label
+  ("Ko", "No liberties") instead of silently refusing the click. Clicks there never reach the server.
+- **Only the newest stone animates in; captured stones fade out.** The server sends snapshots, so the board
+  diffs consecutive snapshots to find captures. Animating every stone on page load read as flicker.
+- **Keyboard play.** The board is focusable; arrow keys move a cursor, Enter plays or toggles a dead group, and the
+  cursor position is announced to screen readers. Mouse and keyboard share one cursor.
+- **The tab title says "Your move"** so a player waiting in another tab knows when to come back.
+- **Alternatives:** a confirm-before-placing step (common on mobile Go servers) was skipped; misclicks matter
+  less on 9×9 with hover previews, and it adds a tap to every move.
+
+### D18. Deploy readiness is end-to-end
+- `make up` waits for Kubernetes rollouts **and** for a request through nginx to reach the API and MySQL before
+  printing the URL. `kubectl rollout status` alone reported success a moment before a `Recreate` swap landed,
+  which the smoke test caught as 502s.
+- Pods sleep 5s in `preStop` so a terminating pod keeps serving until the Service stops routing to it.
+
+### D19. Tooling
+- Frontend: pnpm, TypeScript strict, oxlint. Backend: `go vet`, `gofmt`. No test or lint dependency was added to
+  the Go module; the engine tests use only the standard library.

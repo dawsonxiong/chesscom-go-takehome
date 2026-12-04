@@ -54,4 +54,83 @@ browser ──HTTP──▶ nginx (frontend, 2 replicas) ──/api──▶ Go 
 - **Moves are REST `POST`s; updates are Server-Sent Events.** Every event is a complete state snapshot,
   so players and spectators render exactly the same thing.
 
-See [DECISIONS.md](DECISIONS.md) for every decision, its alternatives and trade-offs.
+### Repository layout
+
+```
+backend/
+  cmd/server/          entry point: config, DB connect + migrate, HTTP server, graceful shutdown
+  internal/game/       rules engine (pure Go, no I/O) + table-driven and randomized property tests
+  internal/store/      MySQL access: row-locked update transaction, embedded migrations
+  internal/api/        HTTP handlers, error→status mapping, SSE, in-process broadcast hub
+  migrations/          schema (games, moves)
+frontend/
+  src/components/      board (SVG), player plates, score table
+  src/pages/           home (new game), game page
+  src/use-game.ts      state from SSE + actions; never updates the board optimistically
+deploy/                kind cluster config and kustomize manifests
+scripts/smoke.sh       end-to-end HTTP check of every rule the API enforces
+```
+
+### Rules implemented
+
+- 9×9, 13×13 or 19×19; Black moves first; komi 7.5.
+- Captures, suicide is illegal, **positional superko** (no move may recreate any earlier board position;
+  this covers simple ko and longer cycles like triple ko).
+- Two consecutive passes start counting: either player clicks groups to mark them dead, both accept, and
+  any change withdraws acceptance. Either player can resume play instead. Resign any time.
+- **Area scoring:** living stones + surrounded empty points; points bordering both colors (dame, seki) are neutral.
+
+### Testing
+
+| What | How |
+| --- | --- |
+| Rules engine | `make test`: captures, suicide vs capture-that-looks-like-suicide, ko, snapback, a constructed superko cycle, scoring with dead stones, plus 200 random games checking after every move that the advertised illegal points match what the engine rejects, no chain is left without liberties, and replaying the log reproduces the game |
+| HTTP API | `make smoke`: 29 checks covering auth (401), turn order (403), stale move numbers (409), ko/occupied/out-of-bounds (422), scoring and SSE delivery |
+| UI | Played in the browser: hover preview, ko hint, captures, keyboard play, scoring, mobile layout |
+
+## Decisions and trade-offs
+
+The full log, with alternatives for each choice, is in [DECISIONS.md](DECISIONS.md). The ones that shape the system:
+
+- **The server owns the rules; the client owns nothing but rendering.** Rather than duplicating the rules in
+  TypeScript, every state includes the currently illegal points with the reason. One implementation, no drift,
+  and the UI can still explain "Ko" before you click.
+- **The move log is the source of truth.** State is rebuilt by replaying moves (microseconds). It makes superko
+  natural, keeps a full history for free, and means there is no second representation to fall out of sync.
+  Trade-off: every request replays; an in-memory cache is an easy later optimisation.
+- **REST + SSE instead of WebSockets.** Turn-based play only needs server push; SSE reconnects by itself and moves
+  stay ordinary HTTP with meaningful status codes. Trade-off: one long-lived connection per viewer.
+- **Correct writes across replicas, broadcast in one process.** Moves are serialised by a MySQL row lock and
+  guarded by an expected move number (a double-click gets 409, never a stray stone), so writes are already safe
+  with many replicas. Live updates go through an in-process hub, so the backend runs one replica with a
+  `Recreate` rollout. Trade-off: no horizontal scaling and a few seconds' downtime per deploy.
+- **Anonymous seat tokens instead of accounts.** Zero-friction start; tokens are 256-bit, stored only as SHA-256
+  hashes. Trade-off: the seat lives in one browser's localStorage.
+- **kind + kustomize + Make.** Reproducible on any machine with Docker, no Helm or ingress controller to install.
+  `make up` only reports success once a request through nginx reaches the API and MySQL.
+
+## Next steps
+
+1. **Cross-replica live updates** (Redis pub/sub, or SSE streams polling a per-game version in MySQL) to run
+   several backend replicas with rolling deploys and no downtime.
+2. **Accounts and reconnecting from another device**, then ratings and matchmaking.
+3. **Clocks** (Fischer or byo-yomi), with time stored server-side and the clock enforced at move validation.
+4. **Move history and review:** a move list, stepping back through the game, SGF export. The log already has the data.
+5. **Pass-and-play** on one screen, and handicap stones.
+6. Frontend tests (component tests for the board's states, a Playwright run of a full game) and CI running
+   `go test`, the smoke test and the frontend build on every push.
+7. Abandoned-game cleanup and rate limiting on game creation.
+
+## Time breakdown
+
+| Phase | Time |
+| --- | --- |
+| Design questions and plan | |
+| Rules engine and tests | |
+| Persistence, API, SSE | |
+| Frontend MVP | |
+| Docker and Kubernetes | |
+| Scoring UI | |
+| Polish and bug fixes | |
+| Documentation | |
+| **Total** | |
