@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import type { Color, GameState } from "../api";
 import { Board, type BoardMode } from "../components/board";
 import { PlayerPlate } from "../components/player-plate";
+import { ScorePanel } from "../components/score-panel";
 import { useGame, type Connection } from "../use-game";
 
 const name = (c: Color) => (c === "black" ? "Black" : "White");
@@ -18,8 +19,14 @@ function statusLine(s: GameState, me: Color | null): string {
       if (me) return `${passed}Waiting for ${name(s.toMove)}.`;
       return `${passed}${name(s.toMove)} to play.`;
     }
-    case "scoring":
-      return "Both players passed. Click groups to mark them dead, then accept the score.";
+    case "scoring": {
+      if (!me) return "Both players passed. The players are agreeing on the count.";
+      const them: Color = me === "black" ? "white" : "black";
+      if (s.accepted[me] && !s.accepted[them]) return `Waiting for ${name(them)} to accept the count.`;
+      if (s.accepted[them])
+        return `${name(them)} accepted this count. Accept to finish, or change the dead stones.`;
+      return "Both players passed. Click any dead groups to remove them, then accept the count.";
+    }
     case "finished":
       if (s.endReason === "resign") return `${name(s.winner!)} wins by resignation.`;
       if (!s.winner) return "The game is a draw.";
@@ -108,7 +115,7 @@ export function GamePage() {
           <PlayerPlate color={top} state={s} isMe={me === top} />
 
           <div className="rail__middle">
-            <p className="status" aria-live="polite">
+            <p className={`status${s.status === "finished" ? " status--result" : ""}`} aria-live="polite">
               {statusLine(s, me)}
             </p>
 
@@ -151,6 +158,8 @@ export function GamePage() {
               </div>
             )}
 
+            {(s.status === "scoring" || s.endReason === "score") && <ScorePanel state={s} />}
+
             {s.status === "scoring" && me && (
               <div className="actions">
                 <button
@@ -158,7 +167,7 @@ export function GamePage() {
                   onClick={g.accept}
                   disabled={s.accepted[me] || g.pending}
                 >
-                  {s.accepted[me] ? "Accepted" : "Accept score"}
+                  {s.accepted[me] ? "Accepted" : "Accept count"}
                 </button>
                 <button className="button button--quiet" onClick={g.resume} disabled={g.pending}>
                   Resume play
@@ -167,7 +176,7 @@ export function GamePage() {
             )}
 
             {s.status === "finished" && (
-              <Link className="button button--primary" to="/">
+              <Link className="button button--primary button--self-start" to="/">
                 New game
               </Link>
             )}

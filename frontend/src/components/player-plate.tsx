@@ -31,6 +31,9 @@ export function PlayerPlate({ color, state, isMe }: Props) {
         <span className="plate__detail">{detail}</span>
       </div>
       {toMove && <span className="plate__turn">To play</span>}
+      {state.status === "scoring" && state.accepted[color] && (
+        <span className="plate__turn">Accepted</span>
+      )}
       {won && <span className="plate__turn">Winner</span>}
     </div>
   );
