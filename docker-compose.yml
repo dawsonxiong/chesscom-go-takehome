@@ -1,0 +1,16 @@
+# Dev loop only: MySQL for running the backend with `go run` and the frontend
+# with `pnpm dev`. The real deployment is Kubernetes (`make up`).
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: gogame
+      MYSQL_USER: gogame
+      MYSQL_PASSWORD: gogame
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ugogame", "-pgogame"]
+      interval: 2s
+      retries: 30

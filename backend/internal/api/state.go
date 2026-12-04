@@ -1,0 +1,146 @@
+package api
+
+import (
+	"strings"
+
+	"gogame/internal/game"
+	"gogame/internal/store"
+)
+
+// State is the public view of a game, identical for players and spectators.
+// It is sent as the body of every successful API response and as every SSE
+// event, so the client has exactly one shape to render.
+type State struct {
+	ID         string              `json:"id"`
+	Size       int                 `json:"size"`
+	Komi       float64             `json:"komi"`
+	Status     string              `json:"status"` // waiting | active | scoring | finished
+	ToMove     string              `json:"toMove"`
+	MoveNumber int                 `json:"moveNumber"` // moves played so far; echo it back when moving
+	Board      []string            `json:"board"`      // rows of '.', 'b', 'w'
+	LastMove   *MoveView           `json:"lastMove"`
+	Captures   ByColor[int]        `json:"captures"`
+	Illegal    []game.IllegalPoint `json:"illegal"`
+	Seats      ByColor[bool]       `json:"seats"`
+	Dead       []game.Point        `json:"dead"`
+	Accepted   ByColor[bool]       `json:"accepted"`
+	Score      *ScoreView          `json:"score"`
+	Winner     string              `json:"winner,omitempty"`
+	Result     string              `json:"result,omitempty"`
+	EndReason  string              `json:"endReason,omitempty"`
+}
+
+type ByColor[T any] struct {
+	Black T `json:"black"`
+	White T `json:"white"`
+}
+
+type MoveView struct {
+	Color string      `json:"color"`
+	Kind  string      `json:"kind"`
+	Point *game.Point `json:"point,omitempty"`
+}
+
+type ScoreView struct {
+	Black          float64  `json:"black"`
+	White          float64  `json:"white"`
+	BlackStones    int      `json:"blackStones"`
+	BlackTerritory int      `json:"blackTerritory"`
+	WhiteStones    int      `json:"whiteStones"`
+	WhiteTerritory int      `json:"whiteTerritory"`
+	Komi           float64  `json:"komi"`
+	Ownership      []string `json:"ownership"` // rows of '.', 'b', 'w'
+}
+
+// status maps engine status plus seat occupancy onto the public lifecycle.
+func status(g *game.Game, whiteSeated bool) string {
+	if !whiteSeated && g.Status() == game.StatusActive {
+		return "waiting"
+	}
+	return string(g.Status())
+}
+
+func buildState(rec *store.Record, g *game.Game) State {
+	whiteSeated := rec.WhiteTokenHash != nil
+	s := State{
+		ID:         rec.ID,
+		Size:       g.Size(),
+		Komi:       g.Komi(),
+		Status:     status(g, whiteSeated),
+		ToMove:     g.ToMove().String(),
+		MoveNumber: g.MoveCount(),
+		Board:      rows(g.Board(), g.Size()),
+		Captures:   ByColor[int]{Black: g.Captures(game.Black), White: g.Captures(game.White)},
+		Illegal:    g.IllegalPoints(),
+		Seats:      ByColor[bool]{Black: true, White: whiteSeated},
+		Dead:       g.DeadStones(),
+		Accepted:   ByColor[bool]{Black: g.Accepted(game.Black), White: g.Accepted(game.White)},
+	}
+	if s.Illegal == nil {
+		s.Illegal = []game.IllegalPoint{}
+	}
+	if m, ok := g.LastMove(); ok {
+		mv := &MoveView{Color: m.Color.String(), Kind: string(m.Kind)}
+		if m.Kind == game.KindPlay {
+			p := m.Point
+			mv.Point = &p
+		}
+		s.LastMove = mv
+	}
+	// Show the running count while scoring and the final count after a scored
+	// finish; a resignation has no meaningful count.
+	if g.Status() == game.StatusScoring || g.EndReason() == game.EndScore {
+		sc := g.Score()
+		s.Score = &ScoreView{
+			Black: sc.Black, White: sc.White,
+			BlackStones: sc.BlackStones, BlackTerritory: sc.BlackTerritory,
+			WhiteStones: sc.WhiteStones, WhiteTerritory: sc.WhiteTerritory,
+			Komi: sc.Komi, Ownership: rows(sc.Ownership, g.Size()),
+		}
+	}
+	if g.Status() == game.StatusFinished {
+		if g.Winner() != game.Empty {
+			s.Winner = g.Winner().String()
+		}
+		s.Result = g.Result()
+		s.EndReason = string(g.EndReason())
+	}
+	return s
+}
+
+func derived(g *game.Game, whiteSeated bool) store.Derived {
+	d := store.Derived{
+		Status:        status(g, whiteSeated),
+		Dead:          g.DeadStones(),
+		BlackAccepted: g.Accepted(game.Black),
+		WhiteAccepted: g.Accepted(game.White),
+	}
+	if g.Status() == game.StatusFinished {
+		if g.Winner() != game.Empty {
+			d.Winner = g.Winner().String()
+		}
+		d.Result = g.Result()
+		d.EndReason = string(g.EndReason())
+	}
+	return d
+}
+
+func rows(cells []game.Color, size int) []string {
+	out := make([]string, size)
+	var b strings.Builder
+	for y := range size {
+		b.Reset()
+		for x := range size {
+			switch cells[y*size+x] {
+			case game.Black:
+				b.WriteByte('b')
+			case game.White:
+				b.WriteByte('w')
+			default:
+				b.WriteByte('.')
+			}
+		}
+		out[y] = b.String()
+	}
+	return out
+}
