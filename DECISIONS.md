@@ -1,0 +1,122 @@
+# Decisions
+
+A running log of design decisions: what was chosen, what else was considered, and the trade-off.
+Fixed by the brief: Docker + Kubernetes, MySQL, Go backend, React + HTML/CSS frontend.
+
+---
+
+## Game scope & rules
+
+### D1. Board size — 9×9, 13×13, 19×19 selectable (default 9×9)
+- **Alternatives:** 9×9 only; 19×19 only.
+- **Why:** the engine is size-agnostic, so supporting all three is nearly free. 9×9 is the default because
+  a game takes minutes, which suits newcomers and reviewers.
+- **Trade-off:** UI must scale stones/labels across three sizes; SVG viewBox makes that trivial.
+
+### D2. Ko & suicide — positional superko, suicide illegal
+- **Alternatives:** simple ko only; situational superko.
+- **Why:** simple ko misses rare cycles (triple ko, sending-two-returning-one) that would otherwise let a
+  game loop forever. Positional superko subsumes simple ko and is about the same code: keep a set of every
+  whole-board position seen and reject a move that recreates one.
+- **Implementation note:** the history set stores exact board encodings (≤361 bytes) instead of Zobrist
+  hashes — collision-free, and memory is trivial at Go game lengths.
+- **Trade-off:** situational superko is technically more "fair" in exotic positions; not worth the extra
+  explanation for players.
+
+### D3. Scoring & game end — area scoring, 7.5 komi, dead-stone marking phase
+- **Alternatives:** Tromp–Taylor (no dead-stone phase: everything on the board is alive);
+  territory (Japanese) scoring.
+- **Why:** without a marking phase casual players must capture every dead group, which feels broken.
+  Area scoring is simpler and more robust than territory scoring (no seki/dame special cases).
+- **Flow:** two consecutive passes → `scoring` phase. Either player toggles groups dead; both must accept;
+  any change clears acceptances; either player can resume play. Resign is allowed at any time.
+- **Trade-off:** the marking phase relies on agreement — a griefer can refuse to accept (they can only stall,
+  and the opponent can resume play and capture). Built in two stages so the MVP is scoreable early.
+
+### D4. Explicitly out of scope
+Handicap, clocks/time control, undo requests, chat, AI opponent, accounts/ratings. Listed in next steps.
+
+## Play mode & identity
+
+### D5. Online 2-player via invite link; extra visitors spectate
+- **Alternatives:** local pass-and-play only; both; vs AI.
+- **Why:** it's the real product shape and it exercises the real-time stack. Spectating falls out for free.
+- **Trade-off:** testing needs two browser contexts. Pass-and-play is a nice-to-have on the same API.
+
+### D6. Anonymous per-seat tokens (no accounts)
+- **Alternatives:** guest accounts with session cookies; full auth.
+- **Why:** zero-friction start, still prevents spectators or the opponent from moving for you.
+  The client keeps a random 256-bit token per game in `localStorage`; MySQL stores only its SHA-256 hash.
+- **Trade-off:** lose localStorage, lose the seat; no cross-device play. Accounts are a next step.
+
+## Real-time & consistency
+
+### D7. REST for actions + Server-Sent Events for updates
+- **Alternatives:** WebSocket; polling.
+- **Why:** turn-based play only needs server→client push. SSE auto-reconnects, is plain HTTP through
+  k8s/nginx, and lets moves be ordinary `POST`s with meaningful status codes (403/409/422) that are easy
+  to test. WebSocket would need a bespoke protocol, reconnection and heartbeats for no gain.
+- **Trade-off:** one long-lived HTTP connection per viewer; proxies must not buffer (`proxy_buffering off`).
+
+### D8. Single backend replica with an in-memory `Broker` interface
+- **Alternatives:** MySQL version polling per SSE stream (multi-replica, no new infra); Redis pub/sub.
+- **Why:** correct and simplest at this scale. The interface makes either alternative a drop-in.
+- **Trade-off:** no horizontal scaling of the backend yet. Listed in next steps.
+
+### D9. Concurrency — row lock transaction + expected move number
+- **Alternatives:** in-process mutex (single replica only); optimistic `version` check only.
+- **Why:** `SELECT … FOR UPDATE` on the game row serialises writers across any number of replicas.
+  Clients send the move number they expect, so a stale or double click gets `409` rather than an
+  unintended move. `PRIMARY KEY (game_id, move_number)` is a final guard.
+
+## Data
+
+### D10. MySQL stores the move log as the source of truth
+- **Alternatives:** board snapshot only; log + cached snapshot.
+- **Why:** replaying ≤ a few hundred moves takes microseconds; superko needs full history anyway; the log
+  gives move review and SGF export for free; no second representation that can drift.
+- **Schema:**
+  - `games`: `id` (short random public id), `board_size`, `komi`, `status`
+    (`waiting|active|scoring|finished`), `black_token_hash`, `white_token_hash`, `dead_stones` (JSON),
+    `black_accepted`, `white_accepted`, `winner`, `result`, `end_reason`, `created_at`, `updated_at`.
+  - `moves`: `game_id`, `move_number`, `color`, `kind` (`play|pass|resign`), `x`, `y`, `created_at`;
+    PK `(game_id, move_number)`.
+  - Migrations: embedded `.sql` files applied at backend startup.
+- **Trade-off:** every request replays the game; fine here, cacheable later.
+
+## Infrastructure
+
+### D11. kind + kustomize + `make up`
+- **Alternatives:** minikube + Helm; OrbStack/Docker Desktop built-in k8s.
+- **Why:** kind is reproducible on any machine with Docker and doesn't depend on a desktop setting;
+  kustomize ships inside `kubectl`; Helm templating is overkill for three services.
+- **Topology:** MySQL StatefulSet + PVC + Secret; backend Deployment with probes; frontend nginx serving the
+  SPA and proxying `/api` (same origin, no CORS); NodePort + kind port mapping → `localhost:8080`
+  instead of installing an ingress controller.
+
+## Code organisation
+
+### D12. Monorepo: `backend/`, `frontend/`, `deploy/`
+- **Alternatives:** Go binary embedding the SPA (single image); separate repos.
+- **Why:** one place to review; `internal/game` has no I/O so the rules are pure and fully unit-tested.
+  Two images mirrors how this would really be deployed.
+
+### D13. Backend libraries — stdlib `net/http` + `database/sql` + `go-sql-driver/mysql`
+- **Alternatives:** chi/gin + sqlc; GORM.
+- **Why:** Go 1.22+ routing covers method + path params; two tables don't need an ORM; every query is visible.
+
+## Frontend
+
+### D14. Vite + React + TypeScript, SVG board, plain CSS
+- **Alternatives:** Canvas board; div grid + Tailwind.
+- **Why:** SVG is crisp at any size, gives per-intersection hit targets, CSS-animatable markers and
+  accessibility labels. Plain CSS with variables honours "HTML/CSS". State lives in one `useGame` hook; no Redux.
+
+### D15. Server sends illegal points; client never re-implements rules
+- **Alternatives:** optimistic ghost everywhere + server rejection only; duplicate rules in TS.
+- **Why:** the server stays the single authority, and the UI can still suppress the hover stone on a ko or
+  suicide point and explain why. The server re-validates every move regardless.
+
+### D16. Visual direction — calm and minimal
+Warm wood board, neutral page, subtly shaded stones, side panel with player cards, captures, turn
+indicator, pass/resign. Hover ghost, last-move ring, coordinates, capture fade.

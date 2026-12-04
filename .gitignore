@@ -1,0 +1,18 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Frontend
+node_modules/
+frontend/dist/
+*.local
+
+# Backend
+backend/bin/
+*.test
+coverage.out
+
+# Env
+.env
+.env.local
