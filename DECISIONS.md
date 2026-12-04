@@ -60,7 +60,9 @@ Handicap, clocks/time control, undo requests, chat, AI opponent, accounts/rating
 
 ### D8. Single backend replica with an in-memory `Broker` interface
 - **Alternatives:** MySQL version polling per SSE stream (multi-replica, no new infra); Redis pub/sub.
-- **Why:** correct and simplest at this scale. The interface makes either alternative a drop-in.
+- **Why:** correct and simplest at this scale. Either alternative is a drop-in.
+- *Refinement during build:* shipped as a concrete `Hub` type rather than an interface (house rule: no
+  interface until a second implementation exists). Its `Publish`/`Subscribe` methods are the seam.
 - **Trade-off:** no horizontal scaling of the backend yet. Listed in next steps.
 
 ### D9. Concurrency — row lock transaction + expected move number
@@ -79,8 +81,11 @@ Handicap, clocks/time control, undo requests, chat, AI opponent, accounts/rating
   - `games`: `id` (short random public id), `board_size`, `komi`, `status`
     (`waiting|active|scoring|finished`), `black_token_hash`, `white_token_hash`, `dead_stones` (JSON),
     `black_accepted`, `white_accepted`, `winner`, `result`, `end_reason`, `created_at`, `updated_at`.
-  - `moves`: `game_id`, `move_number`, `color`, `kind` (`play|pass|resign`), `x`, `y`, `created_at`;
+  - `moves`: `game_id`, `move_number`, `color`, `kind` (`play|pass|resign|resume`), `x`, `y`, `created_at`;
     PK `(game_id, move_number)`.
+  - *Refinement during build:* `resume` (leave scoring, back to play) is logged as a move because it changes
+    how later moves replay. Dead-stone marks and acceptances are mutable agreement state, so they live on
+    the `games` row rather than in the log.
   - Migrations: embedded `.sql` files applied at backend startup.
 - **Trade-off:** every request replays the game; fine here, cacheable later.
 
