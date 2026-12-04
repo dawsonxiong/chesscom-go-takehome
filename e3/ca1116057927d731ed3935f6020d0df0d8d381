@@ -1,0 +1,45 @@
+deploy/k8s/backend.yaml
+  s_482f92da81ba5d::t_eeb3d13c4a90ee 1-30,33-62
+  s_482f92da81ba5d::t_5b2046c5b523c0 31-32
+Makefile
+  s_482f92da81ba5d::t_904e3052f15228 1-65
+deploy/k8s/kustomization.yaml
+  s_482f92da81ba5d::t_eeb3d13c4a90ee 1-18
+frontend/Dockerfile
+  s_482f92da81ba5d::t_da3f5e396f039b 1-15
+deploy/k8s/mysql.yaml
+  s_482f92da81ba5d::t_eeb3d13c4a90ee 1-60
+deploy/kind-config.yaml
+  s_482f92da81ba5d::t_eeb3d13c4a90ee 1-11
+backend/.dockerignore
+  s_482f92da81ba5d::t_da3f5e396f039b 1-3
+frontend/nginx.conf
+  s_482f92da81ba5d::t_da3f5e396f039b 1-28
+backend/Dockerfile
+  s_482f92da81ba5d::t_5b2046c5b523c0 14-15
+  s_482f92da81ba5d::t_da3f5e396f039b 1-13,16
+deploy/k8s/frontend.yaml
+  s_482f92da81ba5d::t_eeb3d13c4a90ee 1-49
+frontend/.dockerignore
+  s_482f92da81ba5d::t_da3f5e396f039b 1-2
+deploy/k8s/namespace.yaml
+  s_482f92da81ba5d::t_eeb3d13c4a90ee 1-4
+README.md
+  s_482f92da81ba5d::t_320e4647ef03f0 1-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e3ca1116057927d731ed3935f6020d0df0d8d381",
+  "prompts": {},
+  "sessions": {
+    "s_482f92da81ba5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2170b1df-1c8b-4a26-b2fe-d9e3df615289",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
