@@ -66,6 +66,11 @@ Handicap, clocks/time control, undo requests, chat, AI opponent, accounts/rating
 - **Why:** correct and simplest at this scale. Either alternative is a drop-in.
 - *Refinement during build:* shipped as a concrete `Hub` type rather than an interface (house rule: no
   interface until a second implementation exists). Its `Publish`/`Subscribe` methods are the seam.
+- *Found during build:* a rolling update briefly runs two backend pods, each with its own hub, so SSE viewers on
+  the old pod missed moves made on the new one (caught by the smoke test running right after a deploy). The backend
+  now deploys with `strategy: Recreate` so pods never overlap. Trade-off: a few seconds of downtime per deploy,
+  during which EventSource reconnects and receives a full snapshot. Removing that downtime is exactly the
+  cross-replica broadcast in next steps.
 - **Trade-off:** no horizontal scaling of the backend yet. Listed in next steps.
 
 ### D9. Concurrency — row lock transaction + expected move number

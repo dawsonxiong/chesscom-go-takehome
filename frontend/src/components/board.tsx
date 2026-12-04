@@ -1,9 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { columnLabel, pointLabel, type Color, type GameState, type Point } from "../api";
 
 const CELL = 40;
-const MARGIN = 44; // room for coordinate labels
+const MARGIN = 56; // room for coordinate labels clear of edge stones
+const LABEL = 21; // distance of coordinate labels from the board edge
 const STONE_R = CELL * 0.48;
+const FADE_MS = 380;
 
 export type BoardMode = "play" | "score" | "view";
 
@@ -28,11 +30,56 @@ function starPoints(size: number): Point[] {
 
 const pos = (i: number) => MARGIN + i * CELL;
 const key = (p: Point) => `${p.x},${p.y}`;
+const REASON_LABEL = { ko: "Ko", suicide: "No liberties" } as const;
+
+type Fading = { p: Point; color: "black" | "white"; id: number };
+
+/**
+ * Stones that vanished since the previous snapshot because they were captured.
+ * The server only sends snapshots, so the board diffs consecutive boards to
+ * animate captures out instead of letting them blink away.
+ */
+function useCapturedStones(state: GameState): Fading[] {
+  const prev = useRef<{ board: string[]; moveNumber: number } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const [fading, setFading] = useState<Fading[]>([]);
+
+  // The timer lives in a ref, not in the effect's cleanup: the same move
+  // arrives twice (POST response, then SSE echo), and that second run must not
+  // cancel the pending clear.
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  useEffect(() => {
+    const before = prev.current;
+    prev.current = { board: state.board, moveNumber: state.moveNumber };
+    // Only a single new play can capture; anything else (first load, resume,
+    // a reconnect that skips several moves) just renders the new board.
+    if (!before || state.moveNumber !== before.moveNumber + 1 || state.lastMove?.kind !== "play") return;
+    const gone: Fading[] = [];
+    state.board.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        const was = before.board[y]?.[x];
+        if (row[x] === "." && (was === "b" || was === "w")) {
+          gone.push({ p: { x, y }, color: was === "b" ? "black" : "white", id: state.moveNumber });
+        }
+      }
+    });
+    if (gone.length === 0) return;
+    setFading(gone);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setFading([]), FADE_MS);
+  }, [state.board, state.moveNumber, state.lastMove]);
+
+  return fading;
+}
 
 export function Board({ state, mode, myColor, onPlay, onToggleDead }: Props) {
   const { size, board } = state;
   const extent = 2 * MARGIN + (size - 1) * CELL;
-  const [hover, setHover] = useState<Point | null>(null);
+  // The cursor is driven by the mouse or, when the board has focus, the arrow keys.
+  const [cursor, setCursor] = useState<Point | null>(null);
+  const [keyboard, setKeyboard] = useState(false);
+  const fading = useCapturedStones(state);
 
   const illegal = useMemo(
     () => new Map(state.illegal.map((i) => [key(i.point), i.reason])),
@@ -42,157 +89,241 @@ export function Board({ state, mode, myColor, onPlay, onToggleDead }: Props) {
 
   const cell = (p: Point) => board[p.y][p.x];
   const last = state.lastMove?.kind === "play" ? state.lastMove.point : undefined;
+  const interactive = mode !== "view";
 
-  const hoverIsPlayable =
-    mode === "play" && hover !== null && cell(hover) === "." && !illegal.has(key(hover));
+  const cursorEmpty = cursor !== null && cell(cursor) === ".";
+  const cursorIllegal = mode === "play" && cursor !== null && cursorEmpty ? illegal.get(key(cursor)) : undefined;
+  const showGhost = mode === "play" && cursorEmpty && !cursorIllegal && myColor !== null;
+  const showStoneRing = mode === "score" && cursor !== null && !cursorEmpty;
 
-  const handleClick = (p: Point) => {
+  const activate = (p: Point) => {
     if (mode === "play" && cell(p) === "." && !illegal.has(key(p))) onPlay?.(p);
     if (mode === "score" && cell(p) !== ".") onToggleDead?.(p);
   };
+
+  const onKeyDown = (e: KeyboardEvent<SVGSVGElement>) => {
+    const moves: Record<string, [number, number]> = {
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+    };
+    const centre = Math.floor(size / 2);
+    if (e.key in moves) {
+      e.preventDefault();
+      const [dx, dy] = moves[e.key];
+      const from = cursor ?? { x: centre, y: centre };
+      setKeyboard(true);
+      setCursor({
+        x: Math.min(size - 1, Math.max(0, from.x + (cursor ? dx : 0))),
+        y: Math.min(size - 1, Math.max(0, from.y + (cursor ? dy : 0))),
+      });
+    } else if ((e.key === "Enter" || e.key === " ") && cursor) {
+      e.preventDefault();
+      activate(cursor);
+    }
+  };
+
+  // Announce the cursor position to screen readers as it moves.
+  let cursorDescription = "";
+  if (cursor) {
+    const c = cell(cursor);
+    let what = "empty";
+    if (c === "b") what = "black stone";
+    if (c === "w") what = "white stone";
+    if (cursorIllegal) what += `, illegal (${REASON_LABEL[cursorIllegal].toLowerCase()})`;
+    cursorDescription = `${pointLabel(cursor, size)}, ${what}`;
+  }
 
   const points: Point[] = [];
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) points.push({ x, y });
 
   return (
-    <svg
-      className={`board board--${mode}`}
-      viewBox={`0 0 ${extent} ${extent}`}
-      role="img"
-      aria-label={`${size} by ${size} Go board`}
-      onMouseLeave={() => setHover(null)}
-    >
-      <defs>
-        <radialGradient id="stone-black" cx="35%" cy="30%" r="75%">
-          <stop offset="0%" stopColor="#5b6163" />
-          <stop offset="45%" stopColor="#24282a" />
-          <stop offset="100%" stopColor="#0e1011" />
-        </radialGradient>
-        <radialGradient id="stone-white" cx="35%" cy="30%" r="80%">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="70%" stopColor="#ecebe4" />
-          <stop offset="100%" stopColor="#c9c6ba" />
-        </radialGradient>
-        <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="var(--kaya-light)" />
-          <stop offset="100%" stopColor="var(--kaya-dark)" />
-        </linearGradient>
-      </defs>
+    <>
+      <svg
+        className={`board board--${mode}${keyboard ? " board--keyboard" : ""}`}
+        viewBox={`0 0 ${extent} ${extent}`}
+        role={interactive ? "application" : "img"}
+        aria-label={`${size} by ${size} Go board${interactive ? ". Use arrow keys to move and Enter to play." : ""}`}
+        tabIndex={interactive ? 0 : undefined}
+        onKeyDown={interactive ? onKeyDown : undefined}
+        onMouseLeave={() => setCursor(null)}
+        onMouseMove={() => keyboard && setKeyboard(false)}
+        onBlur={() => keyboard && setCursor(null)}
+      >
+        <defs>
+          <radialGradient id="stone-black" cx="35%" cy="30%" r="75%">
+            <stop offset="0%" stopColor="#5b6163" />
+            <stop offset="45%" stopColor="#24282a" />
+            <stop offset="100%" stopColor="#0e1011" />
+          </radialGradient>
+          <radialGradient id="stone-white" cx="35%" cy="30%" r="80%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="70%" stopColor="#ecebe4" />
+            <stop offset="100%" stopColor="#c9c6ba" />
+          </radialGradient>
+          <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="var(--kaya-light)" />
+            <stop offset="100%" stopColor="var(--kaya-dark)" />
+          </linearGradient>
+        </defs>
 
-      <rect className="board__wood" width={extent} height={extent} rx={6} fill="url(#wood)" />
+        <rect className="board__wood" width={extent} height={extent} rx={6} fill="url(#wood)" />
 
-      {/* Coordinates */}
-      <g className="board__coords" aria-hidden="true">
-        {Array.from({ length: size }, (_, i) => (
-          <g key={i}>
-            <text x={pos(i)} y={MARGIN / 2} dominantBaseline="central">{columnLabel(i)}</text>
-            <text x={pos(i)} y={extent - MARGIN / 2} dominantBaseline="central">{columnLabel(i)}</text>
-            <text x={MARGIN / 2} y={pos(i)} dominantBaseline="central">{size - i}</text>
-            <text x={extent - MARGIN / 2} y={pos(i)} dominantBaseline="central">{size - i}</text>
-          </g>
-        ))}
-      </g>
-
-      {/* Grid */}
-      <g className="board__grid" aria-hidden="true">
-        {Array.from({ length: size }, (_, i) => {
-          const edge = i === 0 || i === size - 1;
-          return (
-            <g key={i} className={edge ? "board__line board__line--edge" : "board__line"}>
-              <line x1={pos(0)} y1={pos(i)} x2={pos(size - 1)} y2={pos(i)} />
-              <line x1={pos(i)} y1={pos(0)} x2={pos(i)} y2={pos(size - 1)} />
+        {/* Coordinates */}
+        <g className="board__coords" aria-hidden="true">
+          {Array.from({ length: size }, (_, i) => (
+            <g key={i}>
+              <text x={pos(i)} y={LABEL} dominantBaseline="central">{columnLabel(i)}</text>
+              <text x={pos(i)} y={extent - LABEL} dominantBaseline="central">{columnLabel(i)}</text>
+              <text x={LABEL} y={pos(i)} dominantBaseline="central">{size - i}</text>
+              <text x={extent - LABEL} y={pos(i)} dominantBaseline="central">{size - i}</text>
             </g>
-          );
-        })}
-        {starPoints(size).map((p) => (
-          <circle key={key(p)} className="board__star" cx={pos(p.x)} cy={pos(p.y)} r={3.6} />
-        ))}
-      </g>
+          ))}
+        </g>
 
-      {/* Territory (scoring phase and scored result) */}
-      {state.score && (
-        <g className="board__territory" aria-hidden="true">
-          {points.map((p) => {
-            const owner = state.score!.ownership[p.y][p.x];
-            const occupiedAlive = cell(p) !== "." && !dead.has(key(p));
-            if (owner === "." || occupiedAlive) return null;
-            const s = CELL * 0.26;
+        {/* Grid */}
+        <g className="board__grid" aria-hidden="true">
+          {Array.from({ length: size }, (_, i) => {
+            const edge = i === 0 || i === size - 1;
             return (
-              <rect
-                key={key(p)}
-                className={`territory territory--${owner === "b" ? "black" : "white"}`}
-                x={pos(p.x) - s / 2}
-                y={pos(p.y) - s / 2}
-                width={s}
-                height={s}
-                rx={1.5}
+              <g key={i} className={edge ? "board__line board__line--edge" : "board__line"}>
+                <line x1={pos(0)} y1={pos(i)} x2={pos(size - 1)} y2={pos(i)} />
+                <line x1={pos(i)} y1={pos(0)} x2={pos(i)} y2={pos(size - 1)} />
+              </g>
+            );
+          })}
+          {starPoints(size).map((p) => (
+            <circle key={key(p)} className="board__star" cx={pos(p.x)} cy={pos(p.y)} r={3.6} />
+          ))}
+        </g>
+
+        {/* Territory (scoring phase and scored result) */}
+        {state.score && (
+          <g className="board__territory" aria-hidden="true">
+            {points.map((p) => {
+              const owner = state.score!.ownership[p.y][p.x];
+              const occupiedAlive = cell(p) !== "." && !dead.has(key(p));
+              if (owner === "." || occupiedAlive) return null;
+              const s = CELL * 0.26;
+              return (
+                <rect
+                  key={key(p)}
+                  className={`territory territory--${owner === "b" ? "black" : "white"}`}
+                  x={pos(p.x) - s / 2}
+                  y={pos(p.y) - s / 2}
+                  width={s}
+                  height={s}
+                  rx={1.5}
+                />
+              );
+            })}
+          </g>
+        )}
+
+        {/* Stones */}
+        <g className="board__stones" aria-hidden="true">
+          {points.map((p) => {
+            const c = cell(p);
+            if (c === ".") return null;
+            const color = c === "b" ? "black" : "white";
+            const classes = [`stone`, `stone--${color}`];
+            if (dead.has(key(p))) classes.push("stone--dead");
+            // Only the stone just played animates in; a page load stays still.
+            if (last && last.x === p.x && last.y === p.y) classes.push("stone--fresh");
+            return (
+              <circle
+                key={`${key(p)}-${c}`}
+                className={classes.join(" ")}
+                cx={pos(p.x)}
+                cy={pos(p.y)}
+                r={STONE_R}
+                fill={`url(#stone-${color})`}
               />
             );
           })}
-        </g>
-      )}
-
-      {/* Stones */}
-      <g className="board__stones">
-        {points.map((p) => {
-          const c = cell(p);
-          if (c === ".") return null;
-          const color = c === "b" ? "black" : "white";
-          const isDead = dead.has(key(p));
-          return (
+          {fading.map((f) => (
             <circle
-              key={`${key(p)}-${c}`}
-              className={`stone stone--${color}${isDead ? " stone--dead" : ""}`}
-              cx={pos(p.x)}
-              cy={pos(p.y)}
+              key={`fade-${f.id}-${key(f.p)}`}
+              className={`stone stone--${f.color} stone--captured`}
+              cx={pos(f.p.x)}
+              cy={pos(f.p.y)}
               r={STONE_R}
-              fill={`url(#stone-${color})`}
-            />
-          );
-        })}
-      </g>
-
-      {/* Last-move marker */}
-      {last && (
-        <circle
-          className={`last-move last-move--on-${board[last.y][last.x] === "b" ? "black" : "white"}`}
-          cx={pos(last.x)}
-          cy={pos(last.y)}
-          r={STONE_R * 0.42}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Ghost stone preview */}
-      {hoverIsPlayable && myColor && hover && (
-        <circle
-          className={`ghost ghost--${myColor}`}
-          cx={pos(hover.x)}
-          cy={pos(hover.y)}
-          r={STONE_R}
-          fill={`url(#stone-${myColor})`}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Hit targets */}
-      {mode !== "view" && (
-        <g className="board__hits">
-          {points.map((p) => (
-            <rect
-              key={key(p)}
-              x={pos(p.x) - CELL / 2}
-              y={pos(p.y) - CELL / 2}
-              width={CELL}
-              height={CELL}
-              fill="transparent"
-              aria-label={pointLabel(p, size)}
-              onMouseEnter={() => setHover(p)}
-              onClick={() => handleClick(p)}
+              fill={`url(#stone-${f.color})`}
             />
           ))}
         </g>
-      )}
-    </svg>
+
+        {/* Last-move marker */}
+        {last && (
+          <circle
+            className={`last-move last-move--on-${board[last.y][last.x] === "b" ? "black" : "white"}`}
+            cx={pos(last.x)}
+            cy={pos(last.y)}
+            r={STONE_R * 0.42}
+            aria-hidden="true"
+          />
+        )}
+
+        {/* Cursor feedback: ghost stone, illegal-point hint, or scoring ring */}
+        {showGhost && cursor && (
+          <circle
+            className={`ghost ghost--${myColor}`}
+            cx={pos(cursor.x)}
+            cy={pos(cursor.y)}
+            r={STONE_R}
+            fill={`url(#stone-${myColor})`}
+            aria-hidden="true"
+          />
+        )}
+        {cursorIllegal && cursor && (
+          <g className="illegal-hint" aria-hidden="true">
+            <circle cx={pos(cursor.x)} cy={pos(cursor.y)} r={STONE_R * 0.8} />
+            <g transform={`translate(${pos(cursor.x)} ${pos(cursor.y) + (cursor.y === 0 ? CELL * 0.95 : -CELL * 0.95)})`}>
+              {(() => {
+                const w = 20 + REASON_LABEL[cursorIllegal].length * 7;
+                return <rect x={-w / 2} y={-11} width={w} height={22} rx={11} />;
+              })()}
+              <text dominantBaseline="central">{REASON_LABEL[cursorIllegal]}</text>
+            </g>
+          </g>
+        )}
+        {showStoneRing && cursor && (
+          <circle className="stone-ring" cx={pos(cursor.x)} cy={pos(cursor.y)} r={STONE_R + 2} aria-hidden="true" />
+        )}
+        {keyboard && cursor && (
+          <rect
+            className="key-cursor"
+            x={pos(cursor.x) - CELL / 2 + 2}
+            y={pos(cursor.y) - CELL / 2 + 2}
+            width={CELL - 4}
+            height={CELL - 4}
+            rx={6}
+            aria-hidden="true"
+          />
+        )}
+
+        {/* Hit targets */}
+        {interactive && (
+          <g className="board__hits">
+            {points.map((p) => (
+              <rect
+                key={key(p)}
+                x={pos(p.x) - CELL / 2}
+                y={pos(p.y) - CELL / 2}
+                width={CELL}
+                height={CELL}
+                fill="transparent"
+                onMouseEnter={() => setCursor(p)}
+                onClick={() => activate(p)}
+              />
+            ))}
+          </g>
+        )}
+      </svg>
+      <p className="visually-hidden" aria-live="polite">
+        {cursorDescription}
+      </p>
+    </>
   );
 }

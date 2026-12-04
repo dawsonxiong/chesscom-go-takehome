@@ -48,6 +48,13 @@ wait:
 	$(KUBECTL) rollout status statefulset/mysql --timeout=300s
 	$(KUBECTL) rollout status deployment/backend --timeout=300s
 	$(KUBECTL) rollout status deployment/frontend --timeout=120s
+	@# Rollout status can report success a moment before a Recreate swap lands,
+	@# so also wait until a request through nginx reaches the API and MySQL
+	@# (an unknown game id returns the API's own 404 JSON).
+	@printf "Waiting for the app to answer"; for i in $$(seq 1 60); do \
+	  [ "$$(curl -s -o /dev/null -w '%{http_code}' $(URL)/api/games/ready-check)" = 404 ] && { echo " ok"; exit 0; }; \
+	  printf "."; sleep 2; \
+	done; echo " timed out"; exit 1
 
 status: ## Show pods and services
 	$(KUBECTL) get pods,svc,pvc

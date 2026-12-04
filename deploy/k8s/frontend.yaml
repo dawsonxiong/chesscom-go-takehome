@@ -31,6 +31,11 @@ spec:
       containers:
         - name: frontend
           image: gogame-frontend:dev
+          lifecycle:
+            # Keep serving while the Service stops routing to this pod during a
+            # rollout; otherwise in-flight traffic sees connection resets.
+            preStop:
+              sleep: { seconds: 5 }
           imagePullPolicy: Never
           ports:
             - name: http

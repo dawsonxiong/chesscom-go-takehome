@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import type { Color, GameState } from "../api";
 import { Board, type BoardMode } from "../components/board";
@@ -70,6 +70,15 @@ export function GamePage() {
   const g = useGame(id);
   const [confirmResign, setConfirmResign] = useState(false);
 
+  // The tab title tells a player in another tab when it is their turn.
+  const yourMove = g.state?.status === "active" && g.state.toMove === g.myColor;
+  useEffect(() => {
+    document.title = yourMove ? "Your move: Go" : "Go";
+    return () => {
+      document.title = "Go";
+    };
+  }, [yourMove]);
+
   if (g.notFound) {
     return (
       <main className="empty">
@@ -103,7 +112,10 @@ export function GamePage() {
         <Link to="/" className="wordmark">
           Go
         </Link>
-        <ConnectionPill connection={g.connection} />
+        <div className="topbar__meta">
+          <ConnectionPill connection={g.connection} />
+          {s.moveNumber > 0 && <span className="move-count">Move {s.moveNumber}</span>}
+        </div>
       </header>
 
       <main className="game">

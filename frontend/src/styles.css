@@ -129,6 +129,7 @@ p {
 }
 .size {
   display: grid;
+  align-content: start;
   gap: 2px;
   padding: 12px;
   border: 1px solid var(--line);
@@ -248,6 +249,15 @@ p {
   background: #f4e4e1;
   border-radius: 0 6px 6px 0;
   font-size: 14px;
+}
+
+@media (max-width: 520px) {
+  .sizes {
+    gap: 8px;
+  }
+  .size {
+    padding: 8px;
+  }
 }
 
 @media (max-width: 820px) {
@@ -388,8 +398,20 @@ p {
   filter: drop-shadow(0 1.5px 1.2px rgb(40 25 10 / 0.35));
   transform-box: fill-box;
   transform-origin: center;
-  animation: stone-in 140ms ease-out;
   transition: opacity 200ms;
+}
+.stone--fresh {
+  animation: stone-in 140ms ease-out;
+}
+.stone--captured {
+  pointer-events: none;
+  animation: stone-out 380ms ease-in forwards;
+}
+@keyframes stone-out {
+  to {
+    transform: scale(0.6);
+    opacity: 0;
+  }
 }
 .stone--white {
   stroke: rgb(0 0 0 / 0.18);
@@ -420,6 +442,44 @@ p {
 .ghost {
   opacity: 0.45;
   pointer-events: none;
+}
+.illegal-hint {
+  pointer-events: none;
+}
+.illegal-hint > circle {
+  fill: none;
+  stroke: var(--danger);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+}
+.illegal-hint rect {
+  fill: var(--ink);
+}
+.illegal-hint text {
+  fill: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-anchor: middle;
+}
+.stone-ring {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+.key-cursor {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  pointer-events: none;
+}
+.board:focus {
+  outline: none;
+}
+.board:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 8px;
 }
 
 .territory {
@@ -514,4 +574,14 @@ p {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.topbar__meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.move-count {
+  font-size: 14px;
+  color: var(--muted);
 }

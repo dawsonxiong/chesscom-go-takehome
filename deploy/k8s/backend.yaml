@@ -19,6 +19,11 @@ metadata:
   name: backend
 spec:
   replicas: 1
+  # Recreate, not RollingUpdate: the live-update hub is per-process (D8), so two
+  # backend pods must never overlap or viewers on the old pod miss moves made
+  # on the new one. Costs a few seconds of downtime per deploy; clients reconnect.
+  strategy:
+    type: Recreate
   selector:
     matchLabels: { app: backend }
   template:
@@ -33,6 +38,11 @@ spec:
       containers:
         - name: backend
           image: gogame-backend:dev
+          lifecycle:
+            # Keep serving while the Service stops routing to this pod during a
+            # rollout; otherwise in-flight traffic sees connection resets.
+            preStop:
+              sleep: { seconds: 5 }
           imagePullPolicy: Never # loaded into kind by `make up`
           ports:
             - name: http
