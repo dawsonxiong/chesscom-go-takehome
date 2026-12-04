@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: gogame
+resources:
+  - namespace.yaml
+  - mysql.yaml
+  - backend.yaml
+  - frontend.yaml
+
+# Local-only credentials. In a real environment these would come from a secret
+# manager (External Secrets, Sealed Secrets) rather than the repository.
+secretGenerator:
+  - name: mysql-credentials
+    literals:
+      - MYSQL_DATABASE=gogame
+      - MYSQL_USER=gogame
+      - MYSQL_PASSWORD=gogame-local
+      - MYSQL_ROOT_PASSWORD=root-local
