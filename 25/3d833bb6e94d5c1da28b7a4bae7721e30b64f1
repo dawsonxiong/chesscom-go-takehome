@@ -1,0 +1,47 @@
+backend/migrations/embed.go
+  s_482f92da81ba5d::t_72536adefe6209 1-9
+scripts/smoke.sh
+  s_482f92da81ba5d::t_932b325222959e 1-7,9-12,14-16,18-43,45-80,83-86
+  s_482f92da81ba5d::t_39bed591165f70 8,13,17,44,81-82
+backend/go.mod
+  s_482f92da81ba5d::t_c49e814b913ec5 3-4
+  s_482f92da81ba5d::t_34a55e7788c913 5-7
+backend/internal/store/migrate.go
+  s_482f92da81ba5d::t_9c96d10a1d9e12 1-123
+backend/internal/api/state.go
+  s_482f92da81ba5d::t_43d388c5a13055 1-146
+backend/internal/store/store.go
+  s_482f92da81ba5d::t_fd4f4210350e23 1-212
+backend/internal/api/hub.go
+  s_482f92da81ba5d::t_64bb0c0b3705f5 1-65
+backend/cmd/server/main.go
+  s_482f92da81ba5d::t_bdee80a50515a7 1-101
+backend/internal/api/http.go
+  s_482f92da81ba5d::t_6e4c66c92f88d5 1-281
+backend/migrations/001_init.sql
+  s_482f92da81ba5d::t_72536adefe6209 1-3,5-26,28-37
+  s_482f92da81ba5d::t_5d14edde9d9fa4 4,27
+backend/internal/api/service.go
+  s_482f92da81ba5d::t_6a2d4960821106 1-263,278,280
+  s_482f92da81ba5d::t_c14c36de8b61f0 264-277,279
+docker-compose.yml
+  s_482f92da81ba5d::t_7920a564dc5102 1-16
+backend/go.sum
+  s_482f92da81ba5d::t_7ea2b9e9dbd503 1-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "253d833bb6e94d5c1da28b7a4bae7721e30b64f1",
+  "prompts": {},
+  "sessions": {
+    "s_482f92da81ba5d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2170b1df-1c8b-4a26-b2fe-d9e3df615289",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
