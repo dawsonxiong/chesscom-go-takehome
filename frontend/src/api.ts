@@ -37,6 +37,8 @@ export type GameState = {
 };
 
 export type Seat = { color: Color; token: string; state: GameState };
+/** What the creator asks for; the server makes the random draw. */
+export type ColorChoice = Color | "random";
 
 export class ApiError extends Error {
   constructor(
@@ -70,7 +72,8 @@ async function call<T>(method: string, path: string, token?: string, body?: unkn
 }
 
 export const api = {
-  create: (size: number) => call<Seat>("POST", "/api/games", undefined, { size }),
+  create: (size: number, color: ColorChoice) =>
+    call<Seat>("POST", "/api/games", undefined, { size, color }),
   get: (id: string) => call<GameState>("GET", `/api/games/${id}`),
   join: (id: string) => call<Seat>("POST", `/api/games/${id}/join`),
   play: (id: string, token: string, p: Point, moveNumber: number) =>

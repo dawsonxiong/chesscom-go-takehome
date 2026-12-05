@@ -83,4 +83,22 @@ events=$(grep -c '^event: state' $TMP/sse || true)
 [[ $events -ge 15 ]] || { echo "FAIL: SSE delivered only $events events"; exit 1; }
 echo "→ SSE delivered $events state events"
 
-echo "OK: $pass checks passed (game $ID)"
+echo "→ creator picks a colour"
+MAIN=$ID
+req POST /api/games "" '{"size":9,"color":"purple"}';  expect 400 bad_request
+req POST /api/games "" '{"size":9,"color":"white"}';   expect 201
+ID=$(jq -r .state.id <<<"$BODY"); W=$(jq -r .token <<<"$BODY")
+jq -e '.color == "white" and .state.seats.black == false and .state.seats.white' <<<"$BODY" >/dev/null \
+  || { echo "FAIL: creator not seated as white: $BODY"; exit 1; }
+play "$W" 4 4;                         expect 409 waiting_for_opponent
+req POST "/api/games/$ID/join";        expect 200
+[[ $(jq -r .color <<<"$BODY") == black ]] || { echo "FAIL: joiner not given the open black seat"; exit 1; }
+B=$(jq -r .token <<<"$BODY")
+play "$W" 4 4;                         expect 403 not_your_turn   # Black still moves first
+play "$B" 4 4;                         expect 200
+req POST /api/games "" '{"size":9,"color":"random"}';  expect 201
+c=$(jq -r .color <<<"$BODY")
+jq -e --arg c "$c" '($c == "black" or $c == "white") and .state.seats[$c] and .state.status == "waiting"' <<<"$BODY" >/dev/null \
+  || { echo "FAIL: random seat: $BODY"; exit 1; }
+
+echo "OK: $pass checks passed (game $MAIN)"

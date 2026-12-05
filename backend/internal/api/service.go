@@ -25,6 +25,7 @@ var ValidSizes = map[int]bool{9: true, 13: true, 19: true}
 // Service-level errors, mapped to HTTP statuses in http.go.
 var (
 	ErrBadSize      = errors.New("board size must be 9, 13 or 19")
+	ErrBadColor     = errors.New(`color must be "black", "white" or "random"`)
 	ErrUnauthorized = errors.New("missing or invalid seat token")
 	ErrSeatTaken    = errors.New("both seats are taken")
 	ErrWaiting      = errors.New("waiting for an opponent to join")
@@ -51,9 +52,16 @@ type Seat struct {
 	State State  `json:"state"`
 }
 
-func (s *Service) Create(ctx context.Context, size int) (*Seat, error) {
+// Create starts a game with the creator seated as the colour they chose
+// ("black", "white" or "random"; empty means black). The server makes the
+// random draw, so a client cannot bias it.
+func (s *Service) Create(ctx context.Context, size int, choice string) (*Seat, error) {
 	if !ValidSizes[size] {
 		return nil, ErrBadSize
+	}
+	color, err := chooseColor(choice, coinFlip)
+	if err != nil {
+		return nil, err
 	}
 	token, hash, err := newToken()
 	if err != nil {
@@ -65,7 +73,7 @@ func (s *Service) Create(ctx context.Context, size int) (*Seat, error) {
 		if err != nil {
 			return nil, err
 		}
-		err = s.store.CreateGame(ctx, id, size, Komi, hash)
+		err = s.store.CreateGame(ctx, id, size, Komi, color, hash)
 		if errors.Is(err, store.ErrDuplicateID) && attempt < 3 {
 			continue
 		}
@@ -76,26 +84,61 @@ func (s *Service) Create(ctx context.Context, size int) (*Seat, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &Seat{Color: "black", Token: token, State: *st}, nil
+		return &Seat{Color: color.String(), Token: token, State: *st}, nil
 	}
 }
 
+// chooseColor resolves the creator's choice; flip supplies the random draw.
+func chooseColor(choice string, flip func() (bool, error)) (game.Color, error) {
+	switch choice {
+	case "", "black":
+		return game.Black, nil
+	case "white":
+		return game.White, nil
+	case "random":
+		heads, err := flip()
+		if err != nil {
+			return game.Empty, err
+		}
+		if heads {
+			return game.White, nil
+		}
+		return game.Black, nil
+	}
+	return game.Empty, ErrBadColor
+}
+
+func coinFlip() (bool, error) {
+	b := make([]byte, 1)
+	if _, err := rand.Read(b); err != nil {
+		return false, fmt.Errorf("random colour: %w", err)
+	}
+	return b[0]&1 == 1, nil
+}
+
+// Join seats the caller in whichever seat the creator left open.
 func (s *Service) Join(ctx context.Context, id string) (*Seat, error) {
 	token, hash, err := newToken()
 	if err != nil {
 		return nil, err
 	}
+	var color game.Color
 	st, err := s.mutate(ctx, id, func(rec *store.Record, g *game.Game) (*store.Change, error) {
-		if rec.WhiteTokenHash != nil {
-			return nil, ErrSeatTaken
+		// rec is updated too, so buildState sees the seat filled.
+		switch {
+		case rec.BlackTokenHash == nil:
+			color, rec.BlackTokenHash = game.Black, hash
+			return &store.Change{BlackTokenHash: hash, Derived: derived(g, true)}, nil
+		case rec.WhiteTokenHash == nil:
+			color, rec.WhiteTokenHash = game.White, hash
+			return &store.Change{WhiteTokenHash: hash, Derived: derived(g, true)}, nil
 		}
-		rec.WhiteTokenHash = hash // so buildState sees the seat filled
-		return &store.Change{WhiteTokenHash: hash, Derived: derived(g, true)}, nil
+		return nil, ErrSeatTaken
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &Seat{Color: "white", Token: token, State: *st}, nil
+	return &Seat{Color: color.String(), Token: token, State: *st}, nil
 }
 
 // State loads and replays a game for reading.
@@ -183,7 +226,7 @@ func (s *Service) seated(ctx context.Context, id, token string,
 		if me == game.Empty {
 			return nil, ErrUnauthorized
 		}
-		if rec.WhiteTokenHash == nil {
+		if !rec.BothSeated() {
 			return nil, ErrWaiting
 		}
 		return fn(rec, g, me)
@@ -235,7 +278,7 @@ func seatFor(rec *store.Record, token string) game.Color {
 		return game.Empty
 	}
 	h := hashToken(token)
-	if subtle.ConstantTimeCompare(h, rec.BlackTokenHash) == 1 {
+	if rec.BlackTokenHash != nil && subtle.ConstantTimeCompare(h, rec.BlackTokenHash) == 1 {
 		return game.Black
 	}
 	if rec.WhiteTokenHash != nil && subtle.ConstantTimeCompare(h, rec.WhiteTokenHash) == 1 {

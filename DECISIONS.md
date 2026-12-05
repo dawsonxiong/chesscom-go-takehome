@@ -176,3 +176,10 @@ Counting is the step new players get stuck on, so the turn card says what to do 
 accept), that changing the dead stones withdraws both acceptances, and when the opponent is waiting on you.
 Copying the invite link reports failure, because the Clipboard API is unavailable outside a secure context
 (plain HTTP on a LAN address); the link is also shown in a selectable field.
+
+### D22. The creator picks Black, White or Random
+- **Server draws "Random"** (`crypto/rand`), so a client cannot bias it, and the creator learns their colour from
+  the response. The joiner takes whichever seat is open; Black still moves first, so a creator playing White
+  waits for the joiner's first move.
+- **Default is Black**, the previous behaviour, so an API call without `color` behaves as before.
+- **Schema:** `black_token_hash` became nullable (migration 002); "waiting" now means either seat is empty.

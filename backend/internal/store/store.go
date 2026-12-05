@@ -37,8 +37,8 @@ type Record struct {
 	ID             string
 	Size           int
 	Komi           float64
-	BlackTokenHash []byte
-	WhiteTokenHash []byte // nil until a second player joins
+	BlackTokenHash []byte // nil while that seat is open
+	WhiteTokenHash []byte // nil while that seat is open
 	Moves          []game.Move
 	Dead           []game.Point
 	BlackAccepted  bool
@@ -58,12 +58,25 @@ type Derived struct {
 	WhiteAccepted bool
 }
 
-// CreateGame inserts a new game with Black's seat taken.
-func (s *Store) CreateGame(ctx context.Context, id string, size int, komi float64, blackTokenHash []byte) error {
+// BothSeated reports whether both players have joined.
+func (r *Record) BothSeated() bool {
+	return r.BlackTokenHash != nil && r.WhiteTokenHash != nil
+}
+
+// CreateGame inserts a new game with the creator's seat taken and the other open.
+func (s *Store) CreateGame(ctx context.Context, id string, size int, komi float64,
+	creator game.Color, tokenHash []byte,
+) error {
+	var black, white []byte
+	if creator == game.White {
+		white = tokenHash
+	} else {
+		black = tokenHash
+	}
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO games (id, board_size, komi, status, black_token_hash, dead_stones)
-		VALUES (?, ?, ?, 'waiting', ?, '[]')`,
-		id, size, komi, blackTokenHash)
+		INSERT INTO games (id, board_size, komi, status, black_token_hash, white_token_hash, dead_stones)
+		VALUES (?, ?, ?, 'waiting', ?, ?, '[]')`,
+		id, size, komi, black, white)
 	var myErr *mysql.MySQLError
 	if errors.As(err, &myErr) && myErr.Number == 1062 {
 		return ErrDuplicateID
@@ -83,7 +96,8 @@ func (s *Store) Load(ctx context.Context, id string) (*Record, error) {
 type Change struct {
 	// NewMoves are appended to the log, numbered after the existing moves.
 	NewMoves []game.Move
-	// WhiteTokenHash, if set, claims the white seat.
+	// BlackTokenHash or WhiteTokenHash, if set, claims that seat.
+	BlackTokenHash []byte
 	WhiteTokenHash []byte
 	Derived        Derived
 }
@@ -125,16 +139,19 @@ func (s *Store) Update(ctx context.Context, id string, fn func(*Record) (*Change
 	if err != nil {
 		return fmt.Errorf("encode dead stones: %w", err)
 	}
-	whiteHash := rec.WhiteTokenHash
+	blackHash, whiteHash := rec.BlackTokenHash, rec.WhiteTokenHash
+	if ch.BlackTokenHash != nil {
+		blackHash = ch.BlackTokenHash
+	}
 	if ch.WhiteTokenHash != nil {
 		whiteHash = ch.WhiteTokenHash
 	}
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE games SET status = ?, white_token_hash = ?, dead_stones = ?,
+		UPDATE games SET status = ?, black_token_hash = ?, white_token_hash = ?, dead_stones = ?,
 		       black_accepted = ?, white_accepted = ?,
 		       winner = NULLIF(?, ''), result = NULLIF(?, ''), end_reason = NULLIF(?, '')
 		WHERE id = ?`,
-		ch.Derived.Status, whiteHash, dead,
+		ch.Derived.Status, blackHash, whiteHash, dead,
 		ch.Derived.BlackAccepted, ch.Derived.WhiteAccepted,
 		ch.Derived.Winner, ch.Derived.Result, ch.Derived.EndReason, id); err != nil {
 		return fmt.Errorf("update game: %w", err)

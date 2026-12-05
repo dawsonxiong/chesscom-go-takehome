@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { api, describeError } from "../api";
+import { api, describeError, type ColorChoice } from "../api";
 import { saveSeat } from "../seats";
 
 const SIZES = [
@@ -8,6 +8,12 @@ const SIZES = [
   { size: 13, label: "Medium game" },
   { size: 19, label: "Full board" },
 ] as const;
+
+const SIDES: { side: ColorChoice; label: string; note: string }[] = [
+  { side: "black", label: "Black", note: "Black moves first." },
+  { side: "random", label: "Random", note: "Drawn at random when you start." },
+  { side: "white", label: "White", note: "Your opponent moves first." },
+];
 
 /** A miniature grid so players choose a board by seeing it. */
 function MiniBoard({ size }: { size: number }) {
@@ -28,6 +34,7 @@ function MiniBoard({ size }: { size: number }) {
 
 export function Home() {
   const [size, setSize] = useState(9);
+  const [side, setSide] = useState<ColorChoice>("black");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -36,7 +43,7 @@ export function Home() {
     setBusy(true);
     setError(null);
     try {
-      const seat = await api.create(size);
+      const seat = await api.create(size, side);
       saveSeat(seat.state.id, { color: seat.color, token: seat.token });
       navigate(`/g/${seat.state.id}`);
     } catch (err) {
@@ -77,6 +84,28 @@ export function Home() {
           </label>
         ))}
       </fieldset>
+
+      <div className="play-as">
+        <span id="play-as-label" className="play-as__label">
+          Play as
+        </span>
+        <div className="segmented" role="radiogroup" aria-labelledby="play-as-label">
+          {SIDES.map((o) => (
+            <label key={o.side} className={`segment${side === o.side ? " segment--selected" : ""}`}>
+              <input
+                type="radio"
+                name="side"
+                value={o.side}
+                checked={side === o.side}
+                onChange={() => setSide(o.side)}
+              />
+              <span className={`stone-chip stone-chip--${o.side}`} aria-hidden="true" />
+              {o.label}
+            </label>
+          ))}
+        </div>
+        <p className="play-as__note">{SIDES.find((o) => o.side === side)!.note}</p>
+      </div>
 
       <button className="button button--primary button--large home__start" onClick={start} disabled={busy}>
         {busy ? "Starting…" : "Start Game"}

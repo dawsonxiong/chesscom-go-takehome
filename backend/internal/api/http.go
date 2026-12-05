@@ -66,12 +66,13 @@ func (h *Handler) readyz(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Size int `json:"size"`
+		Size  int    `json:"size"`
+		Color string `json:"color"` // black | white | random; empty means black
 	}
 	if !h.decode(w, r, &body) {
 		return
 	}
-	seat, err := h.svc.Create(r.Context(), body.Size)
+	seat, err := h.svc.Create(r.Context(), body.Size, body.Color)
 	h.respond(w, r, http.StatusCreated, seat, err)
 }
 
@@ -206,7 +207,7 @@ func errorStatus(err error) (int, string) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return http.StatusNotFound, "not_found"
-	case errors.Is(err, errBadRequest), errors.Is(err, ErrBadSize):
+	case errors.Is(err, errBadRequest), errors.Is(err, ErrBadSize), errors.Is(err, ErrBadColor):
 		return http.StatusBadRequest, "bad_request"
 	case errors.Is(err, ErrUnauthorized):
 		return http.StatusUnauthorized, "unauthorized"

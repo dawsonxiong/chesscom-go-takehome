@@ -10,12 +10,15 @@ import { ScorePanel } from "../components/score-panel";
 import { useGame, type Connection } from "../use-game";
 
 const name = (c: Color) => (c === "black" ? "Black" : "White");
+/** The seat a joining player gets: the creator may have taken either colour. */
+const openSeat = (s: GameState): Color => (s.seats.black ? "white" : "black");
 
 /** One sentence that tells this viewer what is happening right now. */
 function statusLine(s: GameState, me: Color | null): string {
   switch (s.status) {
     case "waiting":
-      return me === "black" ? "Waiting for your opponent to join" : "White's seat is open";
+      if (me) return "Waiting for your opponent to join";
+      return `${name(openSeat(s))}'s seat is open`;
     case "active":
       if (me === s.toMove) return "Your move";
       if (me) return `Waiting for ${name(s.toMove)}`;
@@ -49,6 +52,11 @@ function hints(s: GameState, me: Color | null): Hint[] {
     else if (s.accepted[me]) info("Changing the dead stones withdraws both acceptances.");
     else info("Both players passed. Click any dead group to remove it, then accept the count.");
     return out;
+  }
+  if (s.status === "waiting" && me) {
+    // Says which colour a "Random" creator was given.
+    const first = me === "black" ? "You move first" : "Black moves first";
+    info(`You play ${name(me)}. ${first} once your opponent joins.`);
   }
   if (s.status !== "active") return out;
   if (s.lastMove?.kind === "pass") {
@@ -224,10 +232,10 @@ export function GamePage() {
               </p>
             ))}
 
-            {s.status === "waiting" && me === "black" && <InviteLink />}
+            {s.status === "waiting" && me && <InviteLink />}
             {s.status === "waiting" && !me && (
               <button className="button button--primary" onClick={g.join}>
-                Join as White
+                Join as {name(openSeat(s))}
               </button>
             )}
 

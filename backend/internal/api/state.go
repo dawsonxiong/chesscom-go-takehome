@@ -54,26 +54,25 @@ type ScoreView struct {
 }
 
 // status maps engine status plus seat occupancy onto the public lifecycle.
-func status(g *game.Game, whiteSeated bool) string {
-	if !whiteSeated && g.Status() == game.StatusActive {
+func status(g *game.Game, bothSeated bool) string {
+	if !bothSeated && g.Status() == game.StatusActive {
 		return "waiting"
 	}
 	return string(g.Status())
 }
 
 func buildState(rec *store.Record, g *game.Game) State {
-	whiteSeated := rec.WhiteTokenHash != nil
 	s := State{
 		ID:         rec.ID,
 		Size:       g.Size(),
 		Komi:       g.Komi(),
-		Status:     status(g, whiteSeated),
+		Status:     status(g, rec.BothSeated()),
 		ToMove:     g.ToMove().String(),
 		MoveNumber: g.MoveCount(),
 		Board:      rows(g.Board(), g.Size()),
 		Captures:   ByColor[int]{Black: g.Captures(game.Black), White: g.Captures(game.White)},
 		Illegal:    g.IllegalPoints(),
-		Seats:      ByColor[bool]{Black: true, White: whiteSeated},
+		Seats:      ByColor[bool]{Black: rec.BlackTokenHash != nil, White: rec.WhiteTokenHash != nil},
 		Dead:       g.DeadStones(),
 		Accepted:   ByColor[bool]{Black: g.Accepted(game.Black), White: g.Accepted(game.White)},
 	}
@@ -119,9 +118,9 @@ func moveView(m game.Move) MoveView {
 	return mv
 }
 
-func derived(g *game.Game, whiteSeated bool) store.Derived {
+func derived(g *game.Game, bothSeated bool) store.Derived {
 	d := store.Derived{
-		Status:        status(g, whiteSeated),
+		Status:        status(g, bothSeated),
 		Dead:          g.DeadStones(),
 		BlackAccepted: g.Accepted(game.Black),
 		WhiteAccepted: g.Accepted(game.White),
