@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { api, describeError, type ColorChoice } from "../api";
-import { saveSeat } from "../seats";
+import { api, describeError, MAX_NAME_LENGTH, type ColorChoice } from "../api";
+import { loadName, saveName, saveSeat } from "../seats";
 
 const SIZES = [
   { size: 9, label: "Quick game" },
@@ -35,6 +35,7 @@ function MiniBoard({ size }: { size: number }) {
 export function Home() {
   const [size, setSize] = useState(9);
   const [side, setSide] = useState<ColorChoice>("black");
+  const [name, setName] = useState(loadName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -43,7 +44,9 @@ export function Home() {
     setBusy(true);
     setError(null);
     try {
-      const seat = await api.create(size, side);
+      const trimmed = name.trim();
+      saveName(trimmed);
+      const seat = await api.create(size, side, trimmed);
       saveSeat(seat.state.id, { color: seat.color, token: seat.token });
       navigate(`/g/${seat.state.id}`);
     } catch (err) {
@@ -106,6 +109,20 @@ export function Home() {
         </div>
         <p className="play-as__note">{SIDES.find((o) => o.side === side)!.note}</p>
       </div>
+
+      <label className="name-field">
+        <span className="name-field__label">Your name</span>
+        <input
+          className="text-field"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && !busy && start()}
+          placeholder="Optional"
+          maxLength={MAX_NAME_LENGTH}
+          autoComplete="nickname"
+          spellCheck={false}
+        />
+      </label>
 
       <button className="button button--primary button--large home__start" onClick={start} disabled={busy}>
         {busy ? "Starting…" : "Start Game"}

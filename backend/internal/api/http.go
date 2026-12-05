@@ -73,11 +73,12 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Size  int    `json:"size"`
 		Color string `json:"color"` // black | white | random; empty means black
+		Name  string `json:"name"`  // optional display name
 	}
 	if !h.decode(w, r, &body) {
 		return
 	}
-	seat, err := h.svc.Create(r.Context(), body.Size, body.Color)
+	seat, err := h.svc.Create(r.Context(), body.Size, body.Color, body.Name)
 	h.respond(w, r, http.StatusCreated, seat, err)
 }
 
@@ -86,8 +87,15 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 	h.respond(w, r, http.StatusOK, st, err)
 }
 
+// join takes an optional body, {"name": "..."}; no body joins unnamed.
 func (h *Handler) join(w http.ResponseWriter, r *http.Request) {
-	seat, err := h.svc.Join(r.Context(), r.PathValue("id"))
+	var body struct {
+		Name string `json:"name"`
+	}
+	if r.ContentLength != 0 && !h.decode(w, r, &body) {
+		return
+	}
+	seat, err := h.svc.Join(r.Context(), r.PathValue("id"), body.Name)
 	h.respond(w, r, http.StatusOK, seat, err)
 }
 
@@ -238,7 +246,8 @@ func errorStatus(err error) (int, string) {
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		return http.StatusNotFound, "not_found"
-	case errors.Is(err, errBadRequest), errors.Is(err, ErrBadSize), errors.Is(err, ErrBadColor):
+	case errors.Is(err, errBadRequest), errors.Is(err, ErrBadSize), errors.Is(err, ErrBadColor),
+		errors.Is(err, ErrBadName):
 		return http.StatusBadRequest, "bad_request"
 	case errors.Is(err, ErrUnauthorized):
 		return http.StatusUnauthorized, "unauthorized"

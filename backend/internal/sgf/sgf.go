@@ -17,6 +17,8 @@ type Game struct {
 	Date   time.Time
 	Result string      // "B+R", "W+4.5", "Draw" or "" while in progress
 	Moves  []game.Move // the game as it stands (undone moves already removed)
+	Black  string      // player names; "" writes "Black" / "White"
+	White  string
 }
 
 // Encode returns the SGF text. Area scoring with positional superko is closest
@@ -25,7 +27,8 @@ type Game struct {
 func Encode(g Game) string {
 	var b strings.Builder
 	b.WriteString("(;GM[1]FF[4]CA[UTF-8]AP[gogame]RU[Chinese]\n")
-	fmt.Fprintf(&b, "SZ[%d]KM[%s]DT[%s]PB[Black]PW[White]", g.Size, trimFloat(g.Komi), g.Date.UTC().Format("2006-01-02"))
+	fmt.Fprintf(&b, "SZ[%d]KM[%s]DT[%s]PB[%s]PW[%s]", g.Size, trimFloat(g.Komi), g.Date.UTC().Format("2006-01-02"),
+		text(g.Black, "Black"), text(g.White, "White"))
 	if r := result(g.Result); r != "" {
 		fmt.Fprintf(&b, "RE[%s]", r)
 	}
@@ -42,6 +45,14 @@ func Encode(g Game) string {
 	}
 	b.WriteString(")\n")
 	return b.String()
+}
+
+// text escapes a SimpleText value: "]" would end it, and backslash escapes.
+func text(s, fallback string) string {
+	if s == "" {
+		s = fallback
+	}
+	return strings.NewReplacer(`\`, `\\`, "]", `\]`).Replace(s)
 }
 
 func colorTag(c game.Color) string {

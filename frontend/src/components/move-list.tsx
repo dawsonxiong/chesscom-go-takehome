@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { pointLabel, type Color, type GameState, type Move } from "../api";
+import { playerName, pointLabel, type Color, type GameState, type Move } from "../api";
 
 function describe(m: Move, size: number): string {
   switch (m.kind) {
@@ -14,9 +14,9 @@ function describe(m: Move, size: number): string {
   }
 }
 
-function who(c: Color, me: Color | null): string {
+function who(s: GameState, c: Color, me: Color | null): string {
   if (c === me) return "You";
-  return c === "black" ? "Black" : "White";
+  return playerName(s, c);
 }
 
 type Props = {
@@ -101,7 +101,7 @@ export function MoveList({ state, me, viewAt, onView }: Props) {
               >
                 <span className="moves__number">{i + 1}</span>
                 <span className={`stone-chip stone-chip--${m.color}`} aria-hidden="true" />
-                <span className="moves__who">{who(m.color, me)}</span>
+                <span className="moves__who">{who(state, m.color, me)}</span>
                 <span className="moves__what">{describe(m, state.size)}</span>
               </button>
             </li>

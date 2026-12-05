@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { api, pointLabel, type Color, type GameState } from "../api";
+import {
+  api,
+  colorName,
+  MAX_NAME_LENGTH,
+  playerName,
+  pointLabel,
+  type Color,
+  type GameState,
+} from "../api";
 import { Board, type BoardMode } from "../components/board";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { MoveList } from "../components/move-list";
@@ -8,19 +16,20 @@ import { PlayerPlate } from "../components/player-plate";
 import { ResultCard } from "../components/result-card";
 import { ScorePanel } from "../components/score-panel";
 import { reviewState } from "../review";
+import { loadName } from "../seats";
 import { useGame, type Connection } from "../use-game";
 
-const name = (c: Color) => (c === "black" ? "Black" : "White");
 const other = (c: Color): Color => (c === "black" ? "white" : "black");
 /** The seat a joining player gets: the creator may have taken either colour. */
 const openSeat = (s: GameState): Color => (s.seats.black ? "white" : "black");
 
 /** One sentence that tells this viewer what is happening right now. */
 function statusLine(s: GameState, me: Color | null): string {
+  const name = (c: Color) => playerName(s, c);
   switch (s.status) {
     case "waiting":
       if (me) return "Waiting for your opponent to join";
-      return `${name(openSeat(s))}'s seat is open`;
+      return `${colorName(openSeat(s))}'s seat is open`;
     case "active":
       if (me === s.toMove) return "Your move";
       if (me) return `Waiting for ${name(s.toMove)}`;
@@ -47,6 +56,7 @@ function statusLine(s: GameState, me: Color | null): string {
 type Hint = { text: string; tone: "info" | "danger" };
 
 function hints(s: GameState, me: Color | null): Hint[] {
+  const name = (c: Color) => playerName(s, c);
   const out: Hint[] = [];
   const info = (text: string) => out.push({ text, tone: "info" });
   if (s.status === "scoring") {
@@ -109,6 +119,34 @@ function CopyLinkButton() {
     <button className="button button--small" onClick={copy}>
       {label || "Copy Link"}
     </button>
+  );
+}
+
+/** The open seat, with an optional name prefilled from this browser's last game. */
+function JoinForm({ seat, onJoin }: { seat: Color; onJoin: (name: string) => void }) {
+  const [name, setName] = useState(loadName);
+  return (
+    <form
+      className="join"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onJoin(name);
+      }}
+    >
+      <input
+        className="text-field join__name"
+        aria-label="Your name (optional)"
+        placeholder="Your name (optional)"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        maxLength={MAX_NAME_LENGTH}
+        autoComplete="nickname"
+        spellCheck={false}
+      />
+      <button className="button button--primary" type="submit">
+        Join as {colorName(seat)}
+      </button>
+    </form>
   );
 }
 
@@ -200,6 +238,7 @@ export function GamePage() {
 
   const s = g.state;
   const me = g.myColor;
+  const name = (c: Color) => playerName(s, c);
   // Opponent on top, you at the bottom; spectators see White on top.
   const bottom: Color = me ?? "black";
   const top: Color = bottom === "black" ? "white" : "black";
@@ -283,11 +322,7 @@ export function GamePage() {
             ))}
 
             {s.status === "waiting" && me && <InviteLink />}
-            {s.status === "waiting" && !me && (
-              <button className="button button--primary" onClick={g.join}>
-                Join as {name(openSeat(s))}
-              </button>
-            )}
+            {s.status === "waiting" && !me && <JoinForm seat={openSeat(s)} onJoin={g.join} />}
 
             {askedOfMe && (
               <div className="undo-prompt" role="alert">

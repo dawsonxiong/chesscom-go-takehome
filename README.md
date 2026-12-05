@@ -86,6 +86,8 @@ scripts/smoke.sh       end-to-end HTTP check of every rule the API enforces
 
 ### Also
 
+- **Names:** optional, entered when starting or joining and remembered in the browser; shown on the plates,
+  status, move list, score and result, and written to the SGF.
 - **Review:** open any move in the move list (or step with ← and →) to see the board as it was; Esc returns to
   the game. Play continues live meanwhile.
 - **SGF export:** "Download SGF" on the game page, or `GET /api/games/{id}/sgf`, opens in any Go program.
@@ -95,7 +97,7 @@ scripts/smoke.sh       end-to-end HTTP check of every rule the API enforces
 | What | How |
 | --- | --- |
 | Rules engine | `make test`: captures, suicide vs capture-that-looks-like-suicide, ko, snapback, a constructed superko cycle, scoring with dead stones, undo (including that an undone position no longer counts for superko), SGF output, plus 200 random games with random undos checking after every move that the advertised illegal points match what the engine rejects, no chain is left without liberties, replaying the log reproduces the game, and stepping through each move's captures rebuilds the board |
-| HTTP API | `make smoke`: 48 checks covering auth (401), turn order (403), stale move numbers (409), ko/occupied/out-of-bounds (422), scoring, SSE delivery, undo requests, SGF download and colour choice |
+| HTTP API | `make smoke`: 51 checks covering auth (401), turn order (403), stale move numbers (409), ko/occupied/out-of-bounds (422), scoring, SSE delivery, undo requests, SGF download, colour choice and names |
 | UI | Played in the browser: hover preview, ko hint, captures, keyboard play, scoring, review, undo both ways, mobile layout |
 
 ## Decisions and trade-offs

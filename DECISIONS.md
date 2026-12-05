@@ -209,3 +209,13 @@ Copying the invite link reports failure, because the Clipboard API is unavailabl
 - Written by the Go side from the same replay as everything else (`internal/sgf`, FF[4], `RU[Chinese]` as the
   closest match to area scoring with superko), so a game is exportable by URL, mid-game included.
 - Resume and resign entries are not SGF moves: play simply continues after passes, and resignation goes in RE.
+
+### D26. Optional player names
+- Asked on the home page and in the join form, prefilled from `localStorage` so a returning player types it
+  once. Empty means unnamed, and the UI falls back to "Black" / "White"; the colour is always shown beside a name
+  (stone, and in the screen-reader label).
+- **Server-side cleaning:** trimmed, whitespace collapsed, at most 24 characters (VARCHAR(24)), control and
+  format characters rejected (format characters such as U+202E can reverse displayed text). Names are only
+  rendered as text, so no HTML escaping is involved; the SGF writer escapes `]` and `\`.
+- Stored on the game row (`black_name`, `white_name`, migration 004), not with the seat token, so spectators and
+  the SGF see them. No uniqueness or accounts: two players may both be "Alex".

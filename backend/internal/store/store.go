@@ -39,6 +39,8 @@ type Record struct {
 	Komi           float64
 	BlackTokenHash []byte // nil while that seat is open
 	WhiteTokenHash []byte // nil while that seat is open
+	BlackName      string // "" when unnamed
+	WhiteName      string
 	Moves          []game.Move
 	Dead           []game.Point
 	BlackAccepted  bool
@@ -67,20 +69,23 @@ func (r *Record) BothSeated() bool {
 	return r.BlackTokenHash != nil && r.WhiteTokenHash != nil
 }
 
-// CreateGame inserts a new game with the creator's seat taken and the other open.
+// CreateGame inserts a new game with the creator's seat taken and the other
+// open. name may be empty.
 func (s *Store) CreateGame(ctx context.Context, id string, size int, komi float64,
-	creator game.Color, tokenHash []byte,
+	creator game.Color, tokenHash []byte, name string,
 ) error {
 	var black, white []byte
+	var blackName, whiteName string
 	if creator == game.White {
-		white = tokenHash
+		white, whiteName = tokenHash, name
 	} else {
-		black = tokenHash
+		black, blackName = tokenHash, name
 	}
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO games (id, board_size, komi, status, black_token_hash, white_token_hash, dead_stones)
-		VALUES (?, ?, ?, 'waiting', ?, ?, '[]')`,
-		id, size, komi, black, white)
+		INSERT INTO games (id, board_size, komi, status, black_token_hash, white_token_hash,
+		                   black_name, white_name, dead_stones)
+		VALUES (?, ?, ?, 'waiting', ?, ?, NULLIF(?, ''), NULLIF(?, ''), '[]')`,
+		id, size, komi, black, white, blackName, whiteName)
 	var myErr *mysql.MySQLError
 	if errors.As(err, &myErr) && myErr.Number == 1062 {
 		return ErrDuplicateID
@@ -100,9 +105,12 @@ func (s *Store) Load(ctx context.Context, id string) (*Record, error) {
 type Change struct {
 	// NewMoves are appended to the log, numbered after the existing moves.
 	NewMoves []game.Move
-	// BlackTokenHash or WhiteTokenHash, if set, claims that seat.
+	// BlackTokenHash or WhiteTokenHash, if set, claims that seat; the matching
+	// name, if set, is the joiner's.
 	BlackTokenHash []byte
 	WhiteTokenHash []byte
+	BlackName      string
+	WhiteName      string
 	Derived        Derived
 }
 
@@ -151,12 +159,14 @@ func (s *Store) Update(ctx context.Context, id string, fn func(*Record) (*Change
 		whiteHash = ch.WhiteTokenHash
 	}
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE games SET status = ?, black_token_hash = ?, white_token_hash = ?, dead_stones = ?,
+		UPDATE games SET status = ?, black_token_hash = ?, white_token_hash = ?,
+		       black_name = COALESCE(NULLIF(?, ''), black_name),
+		       white_name = COALESCE(NULLIF(?, ''), white_name), dead_stones = ?,
 		       black_accepted = ?, white_accepted = ?,
 		       undo_requested_by = NULLIF(?, ''), undo_declined = ?,
 		       winner = NULLIF(?, ''), result = NULLIF(?, ''), end_reason = NULLIF(?, '')
 		WHERE id = ?`,
-		ch.Derived.Status, blackHash, whiteHash, dead,
+		ch.Derived.Status, blackHash, whiteHash, ch.BlackName, ch.WhiteName, dead,
 		ch.Derived.BlackAccepted, ch.Derived.WhiteAccepted,
 		ch.Derived.UndoBy, ch.Derived.UndoDeclined,
 		ch.Derived.Winner, ch.Derived.Result, ch.Derived.EndReason, id); err != nil {
@@ -176,7 +186,7 @@ type querier interface {
 func load(ctx context.Context, q querier, id string, forUpdate bool) (*Record, error) {
 	query := `
 		SELECT id, board_size, komi, black_token_hash, white_token_hash,
-		       dead_stones, black_accepted, white_accepted,
+		       COALESCE(black_name, ''), COALESCE(white_name, ''), dead_stones, black_accepted, white_accepted,
 		       COALESCE(undo_requested_by, ''), undo_declined, created_at
 		FROM games WHERE id = ?`
 	if forUpdate {
@@ -188,7 +198,7 @@ func load(ctx context.Context, q querier, id string, forUpdate bool) (*Record, e
 	)
 	err := q.QueryRowContext(ctx, query, id).Scan(
 		&rec.ID, &rec.Size, &rec.Komi, &rec.BlackTokenHash, &rec.WhiteTokenHash,
-		&dead, &rec.BlackAccepted, &rec.WhiteAccepted,
+		&rec.BlackName, &rec.WhiteName, &dead, &rec.BlackAccepted, &rec.WhiteAccepted,
 		&rec.UndoBy, &rec.UndoDeclined, &rec.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound

@@ -1,4 +1,4 @@
-import type { Color, GameState } from "../api";
+import { colorName, playerName, type Color, type GameState } from "../api";
 import { PrisonerLid } from "./prisoner-lid";
 
 type Props = {
@@ -12,7 +12,9 @@ const other = (c: Color): Color => (c === "black" ? "white" : "black");
 export function PlayerPlate({ color, state, isMe }: Props) {
   const seated = state.seats[color];
   const toMove = state.status === "active" && state.toMove === color;
-  const name = color === "black" ? "Black" : "White";
+  const name = playerName(state, color);
+  // A named player's colour is still worth saying to screen readers.
+  const label = state.names[color] ? `${name}, ${colorName(color)}` : name;
   const won = state.status === "finished" && state.winner === color;
   const captured = state.captures[color];
 
@@ -37,13 +39,15 @@ export function PlayerPlate({ color, state, isMe }: Props) {
   return (
     <section
       className={`plate${toMove ? " plate--to-move" : ""}${won ? " plate--won" : ""}${seated ? "" : " plate--empty"}`}
-      aria-label={`${name}${isMe ? " (you)" : ""}`}
+      aria-label={`${label}${isMe ? " (you)" : ""}`}
     >
       <div className="plate__who">
         <span className={`stone-chip stone-chip--${color}`} aria-hidden="true" />
         <div className="plate__text">
           <span className="plate__name">
-            {name}
+            <span className="plate__label" title={name}>
+              {name}
+            </span>
             {isMe && <span className="plate__you">You</span>}
             {/* In the name row, so both rows keep the same height. */}
             {badge && (

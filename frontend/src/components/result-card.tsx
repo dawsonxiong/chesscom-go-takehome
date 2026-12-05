@@ -1,8 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
-import type { Color, GameState } from "../api";
-
-const name = (c: Color) => (c === "black" ? "Black" : "White");
+import { playerName, type Color, type GameState } from "../api";
 
 type Props = {
   state: GameState;
@@ -20,6 +18,7 @@ export function ResultCard({ state: s, me, onClose }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const name = (c: Color) => playerName(s, c);
   const winner = s.winner ?? null;
   let loser: Color | null = null;
   if (winner) loser = winner === "black" ? "white" : "black";

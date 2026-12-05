@@ -1,4 +1,4 @@
-import type { Color, GameState } from "../api";
+import { playerName, type Color, type GameState } from "../api";
 
 /** Area-score breakdown shown while counting and after a scored finish. */
 export function ScorePanel({ state }: { state: GameState }) {
@@ -29,7 +29,7 @@ export function ScorePanel({ state }: { state: GameState }) {
           <tr key={r.color}>
             <th scope="row">
               <span className={`score__stone stone-chip stone-chip--${r.color}`} aria-hidden="true" />
-              {r.color === "black" ? "Black" : "White"}
+              <span className="score__name">{playerName(state, r.color)}</span>
             </th>
             <td>{r.stones}</td>
             <td>{r.territory}</td>

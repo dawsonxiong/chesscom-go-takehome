@@ -25,6 +25,7 @@ export type GameState = {
   captures: Record<Color, number>;
   illegal: { point: Point; reason: "ko" | "suicide" }[];
   seats: Record<Color, boolean>;
+  names: Record<Color, string | null>; // null when the player gave no name
   dead: Point[];
   accepted: Record<Color, boolean>;
   score: {
@@ -81,10 +82,10 @@ async function call<T>(method: string, path: string, token?: string, body?: unkn
 }
 
 export const api = {
-  create: (size: number, color: ColorChoice) =>
-    call<Seat>("POST", "/api/games", undefined, { size, color }),
+  create: (size: number, color: ColorChoice, name: string) =>
+    call<Seat>("POST", "/api/games", undefined, { size, color, name }),
   get: (id: string) => call<GameState>("GET", `/api/games/${id}`),
-  join: (id: string) => call<Seat>("POST", `/api/games/${id}/join`),
+  join: (id: string, name: string) => call<Seat>("POST", `/api/games/${id}/join`, undefined, { name }),
   play: (id: string, token: string, p: Point, moveNumber: number) =>
     call<GameState>("POST", `/api/games/${id}/moves`, token, { kind: "play", ...p, moveNumber }),
   pass: (id: string, token: string, moveNumber: number) =>
@@ -145,6 +146,16 @@ export function columnLabel(x: number): string {
 }
 
 /** Human coordinate, e.g. "D4" (rows count up from the bottom). */
+/** Matches the server's limit (VARCHAR(24)). */
+export const MAX_NAME_LENGTH = 24;
+
+export const colorName = (c: Color) => (c === "black" ? "Black" : "White");
+
+/** What to call a player: their name if they gave one, else their colour. */
+export function playerName(s: GameState, c: Color): string {
+  return s.names[c] ?? colorName(c);
+}
+
 export function pointLabel(p: Point, size: number): string {
   return `${columnLabel(p.x)}${size - p.y}`;
 }

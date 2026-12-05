@@ -38,3 +38,10 @@ func TestEncodeInProgressAndDraw(t *testing.T) {
 		t.Fatalf("a draw is RE[0]: %s", draw)
 	}
 }
+
+func TestEncodeNamesAreEscaped(t *testing.T) {
+	got := Encode(Game{Size: 9, Komi: 7.5, Black: `Ada [the] \ best`, White: "Lee"})
+	if !strings.Contains(got, `PB[Ada [the\] \\ best]PW[Lee]`) {
+		t.Fatalf("names: %s", got)
+	}
+}

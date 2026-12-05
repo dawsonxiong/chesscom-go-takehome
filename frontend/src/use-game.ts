@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, describeError, type Color, type GameState, type Point } from "./api";
-import { loadSeat, saveSeat } from "./seats";
+import { loadSeat, saveName, saveSeat } from "./seats";
 
 export type Connection = "connecting" | "live" | "reconnecting";
 
@@ -83,9 +83,10 @@ export function useGame(id: string) {
   const token = seat?.token ?? "";
   const moveNumber = state?.moveNumber ?? 0;
 
-  const join = useCallback(async () => {
+  const join = useCallback(async (name: string) => {
     try {
-      const s = await api.join(id);
+      const s = await api.join(id, name.trim());
+      saveName(name.trim());
       saveSeat(id, { color: s.color, token: s.token });
       setSeat({ color: s.color, token: s.token });
       apply(s.state);

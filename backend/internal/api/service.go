@@ -56,9 +56,13 @@ type Seat struct {
 // Create starts a game with the creator seated as the colour they chose
 // ("black", "white" or "random"; empty means black). The server makes the
 // random draw, so a client cannot bias it.
-func (s *Service) Create(ctx context.Context, size int, choice string) (*Seat, error) {
+func (s *Service) Create(ctx context.Context, size int, choice, name string) (*Seat, error) {
 	if !ValidSizes[size] {
 		return nil, ErrBadSize
+	}
+	name, err := cleanName(name)
+	if err != nil {
+		return nil, err
 	}
 	color, err := chooseColor(choice, coinFlip)
 	if err != nil {
@@ -74,7 +78,7 @@ func (s *Service) Create(ctx context.Context, size int, choice string) (*Seat, e
 		if err != nil {
 			return nil, err
 		}
-		err = s.store.CreateGame(ctx, id, size, Komi, color, hash)
+		err = s.store.CreateGame(ctx, id, size, Komi, color, hash, name)
 		if errors.Is(err, store.ErrDuplicateID) && attempt < 3 {
 			continue
 		}
@@ -117,8 +121,12 @@ func coinFlip() (bool, error) {
 	return b[0]&1 == 1, nil
 }
 
-// Join seats the caller in whichever seat the creator left open.
-func (s *Service) Join(ctx context.Context, id string) (*Seat, error) {
+// Join seats the caller, optionally named, in whichever seat the creator left open.
+func (s *Service) Join(ctx context.Context, id, name string) (*Seat, error) {
+	name, err := cleanName(name)
+	if err != nil {
+		return nil, err
+	}
 	token, hash, err := newToken()
 	if err != nil {
 		return nil, err
@@ -128,11 +136,11 @@ func (s *Service) Join(ctx context.Context, id string) (*Seat, error) {
 		// rec is updated too, so buildState sees the seat filled.
 		switch {
 		case rec.BlackTokenHash == nil:
-			color, rec.BlackTokenHash = game.Black, hash
-			return &store.Change{BlackTokenHash: hash, Derived: derived(g, true)}, nil
+			color, rec.BlackTokenHash, rec.BlackName = game.Black, hash, name
+			return &store.Change{BlackTokenHash: hash, BlackName: name, Derived: derived(g, true)}, nil
 		case rec.WhiteTokenHash == nil:
-			color, rec.WhiteTokenHash = game.White, hash
-			return &store.Change{WhiteTokenHash: hash, Derived: derived(g, true)}, nil
+			color, rec.WhiteTokenHash, rec.WhiteName = game.White, hash, name
+			return &store.Change{WhiteTokenHash: hash, WhiteName: name, Derived: derived(g, true)}, nil
 		}
 		return nil, ErrSeatTaken
 	})
@@ -258,6 +266,7 @@ func (s *Service) SGF(ctx context.Context, id string) (string, error) {
 	}
 	return sgf.Encode(sgf.Game{
 		Size: g.Size(), Komi: g.Komi(), Date: rec.CreatedAt, Result: g.Result(), Moves: g.Moves(),
+		Black: rec.BlackName, White: rec.WhiteName,
 	}), nil
 }
 

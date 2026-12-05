@@ -26,6 +26,7 @@ type State struct {
 	Captures  ByColor[int]        `json:"captures"`
 	Illegal   []game.IllegalPoint `json:"illegal"`
 	Seats     ByColor[bool]       `json:"seats"`
+	Names     ByColor[*string]    `json:"names"` // null when unnamed
 	Dead      []game.Point        `json:"dead"`
 	Accepted  ByColor[bool]       `json:"accepted"`
 	Score     *ScoreView          `json:"score"`
@@ -86,6 +87,7 @@ func buildState(rec *store.Record, g *game.Game) State {
 		Captures:   ByColor[int]{Black: g.Captures(game.Black), White: g.Captures(game.White)},
 		Illegal:    g.IllegalPoints(),
 		Seats:      ByColor[bool]{Black: rec.BlackTokenHash != nil, White: rec.WhiteTokenHash != nil},
+		Names:      ByColor[*string]{Black: nonEmpty(rec.BlackName), White: nonEmpty(rec.WhiteName)},
 		Dead:       g.DeadStones(),
 		Accepted:   ByColor[bool]{Black: g.Accepted(game.Black), White: g.Accepted(game.White)},
 
@@ -136,6 +138,13 @@ func moveView(m game.Move) MoveView {
 		mv.Point = &p
 	}
 	return mv
+}
+
+func nonEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 func colorOrNil(c game.Color) *string {

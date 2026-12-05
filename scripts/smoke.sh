@@ -125,4 +125,12 @@ c=$(jq -r .color <<<"$BODY")
 jq -e --arg c "$c" '($c == "black" or $c == "white") and .state.seats[$c] and .state.status == "waiting"' <<<"$BODY" >/dev/null \
   || { echo "FAIL: random seat: $BODY"; exit 1; }
 
+echo "→ player names"
+req POST /api/games "" "{\"size\":9,\"name\":\"$(printf 'a%.0s' {1..25})\"}";  expect 400 bad_request
+req POST /api/games "" '{"size":9,"name":"  Ada   Lovelace "}';            expect 201
+ID=$(jq -r .state.id <<<"$BODY")
+jq -e '.state.names == {"black":"Ada Lovelace","white":null}' <<<"$BODY" >/dev/null || { echo "FAIL: creator name: $BODY"; exit 1; }
+req POST "/api/games/$ID/join" "" '{"name":"Lee"}';                      expect 200
+jq -e '.state.names == {"black":"Ada Lovelace","white":"Lee"}' <<<"$BODY" >/dev/null || { echo "FAIL: joiner name: $BODY"; exit 1; }
+
 echo "OK: $pass checks passed (game $MAIN)"
