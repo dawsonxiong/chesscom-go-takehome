@@ -4,6 +4,8 @@ export type Color = "black" | "white";
 export type Status = "waiting" | "active" | "scoring" | "finished";
 export type Point = { x: number; y: number };
 
+export type Move = { color: Color; kind: "play" | "pass" | "resign" | "resume"; point?: Point };
+
 export type GameState = {
   id: string;
   size: number;
@@ -12,7 +14,8 @@ export type GameState = {
   toMove: Color;
   moveNumber: number;
   board: string[]; // rows of '.', 'b', 'w'
-  lastMove: { color: Color; kind: "play" | "pass" | "resign" | "resume"; point?: Point } | null;
+  lastMove: Move | null;
+  moves: Move[]; // the full log, oldest first
   captures: Record<Color, number>;
   illegal: { point: Point; reason: "ko" | "suicide" }[];
   seats: Record<Color, boolean>;

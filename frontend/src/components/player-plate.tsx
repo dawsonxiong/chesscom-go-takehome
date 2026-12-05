@@ -1,4 +1,5 @@
 import type { Color, GameState } from "../api";
+import { PrisonerLid } from "./prisoner-lid";
 
 type Props = {
   color: Color;
@@ -6,35 +7,53 @@ type Props = {
   isMe: boolean;
 };
 
+const other = (c: Color): Color => (c === "black" ? "white" : "black");
+
 export function PlayerPlate({ color, state, isMe }: Props) {
   const seated = state.seats[color];
   const toMove = state.status === "active" && state.toMove === color;
   const name = color === "black" ? "Black" : "White";
   const won = state.status === "finished" && state.winner === color;
+  const captured = state.captures[color];
 
-  let detail = `${state.captures[color]} captured`;
+  let detail: string;
   if (!seated) detail = "Waiting to join";
   else if (state.score) {
-    const s = state.score;
-    const total = color === "black" ? s.black : s.white;
+    const total = color === "black" ? state.score.black : state.score.white;
     detail = `${total} points`;
+  } else {
+    const mark = color === "black" ? "b" : "w";
+    const onBoard = state.board.reduce((n, row) => n + row.split(mark).length - 1, 0);
+    if (onBoard === 0 && captured === 0) detail = "No stones yet";
+    else detail = `${onBoard} on board, ${captured} captured`;
   }
 
+  let badge: string | null = null;
+  // Your own turn is announced in the turn card; the ring around your stone is enough here.
+  if (toMove && !isMe) badge = "Thinking";
+  if (state.status === "scoring" && state.accepted[color]) badge = "Accepted";
+  if (won) badge = "Winner";
+
   return (
-    <div className={`plate${toMove ? " plate--to-move" : ""}${won ? " plate--won" : ""}`}>
-      <span className={`plate__stone plate__stone--${color}`} aria-hidden="true" />
-      <div className="plate__text">
-        <span className="plate__name">
-          {name}
-          {isMe && <span className="plate__you">You</span>}
-        </span>
-        <span className="plate__detail">{detail}</span>
+    <section
+      className={`plate${toMove ? " plate--to-move" : ""}${won ? " plate--won" : ""}${seated ? "" : " plate--empty"}`}
+      aria-label={`${name}${isMe ? " (you)" : ""}`}
+    >
+      <div className="plate__who">
+        <span className={`stone-chip stone-chip--${color}`} aria-hidden="true" />
+        <div className="plate__text">
+          <span className="plate__name">
+            {name}
+            {isMe && <span className="plate__you">You</span>}
+            {/* In the name row, so both rows keep the same height. */}
+            {badge && (
+              <span className={`plate__badge${toMove ? " plate__badge--live" : ""}`}>{badge}</span>
+            )}
+          </span>
+          <span className="plate__detail">{detail}</span>
+        </div>
       </div>
-      {toMove && <span className="plate__turn">To play</span>}
-      {state.status === "scoring" && state.accepted[color] && (
-        <span className="plate__turn">Accepted</span>
-      )}
-      {won && <span className="plate__turn">Winner</span>}
-    </div>
+      <PrisonerLid stones={other(color)} count={captured} />
+    </section>
   );
 }

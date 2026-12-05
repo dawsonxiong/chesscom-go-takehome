@@ -28,7 +28,7 @@ export function ScorePanel({ state }: { state: GameState }) {
         {rows.map((r) => (
           <tr key={r.color}>
             <th scope="row">
-              <span className={`score__stone plate__stone--${r.color}`} aria-hidden="true" />
+              <span className={`score__stone stone-chip stone-chip--${r.color}`} aria-hidden="true" />
               {r.color === "black" ? "Black" : "White"}
             </th>
             <td>{r.stones}</td>

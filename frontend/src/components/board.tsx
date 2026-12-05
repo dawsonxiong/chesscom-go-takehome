@@ -1,10 +1,43 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { columnLabel, pointLabel, type Color, type GameState, type Point } from "../api";
 
 const CELL = 40;
-const MARGIN = 56; // room for coordinate labels clear of edge stones
-const LABEL = 21; // distance of coordinate labels from the board edge
 const STONE_R = CELL * 0.48;
+
+/**
+ * Board geometry for one size. The coordinate band is a fixed share of the
+ * whole board, so labels and the wood border look the same on screen whether
+ * the grid is 9×9 or 19×19; only the half-stone clearance scales with cells.
+ */
+function geometry(size: number, compact: boolean) {
+  // Coordinate band, as a share of the board width. A phone-sized board gets a
+  // wider band so the labels stay legible (about 11px) instead of shrinking.
+  const BAND = compact ? 0.055 : 0.042;
+  const clear = STONE_R + 3; // edge stones never touch the labels
+  const extent = ((size - 1) * CELL + 2 * clear) / (1 - 2 * BAND);
+  const band = BAND * extent;
+  return {
+    extent,
+    margin: clear + band,
+    label: band * 0.55, // label centre, measured from the wood edge
+    font: extent * (compact ? 0.031 : 0.02),
+    // Matches --board-radius in styles.css, so the shadow box and the result
+    // veil follow the wood's corner exactly.
+    radius: extent * 0.016,
+  };
+}
+const COMPACT = "(max-width: 520px)";
+function useCompact() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const mq = window.matchMedia(COMPACT);
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    () => window.matchMedia(COMPACT).matches,
+  );
+}
+
 const FADE_MS = 380;
 
 export type BoardMode = "play" | "score" | "view";
@@ -28,7 +61,6 @@ function starPoints(size: number): Point[] {
   return size === 9 ? pts.filter((p) => (p.x === 4) === (p.y === 4)) : pts;
 }
 
-const pos = (i: number) => MARGIN + i * CELL;
 const key = (p: Point) => `${p.x},${p.y}`;
 const REASON_LABEL = { ko: "Ko", suicide: "No liberties" } as const;
 
@@ -75,7 +107,9 @@ function useCapturedStones(state: GameState): Fading[] {
 
 export function Board({ state, mode, myColor, onPlay, onToggleDead }: Props) {
   const { size, board } = state;
-  const extent = 2 * MARGIN + (size - 1) * CELL;
+  const compact = useCompact();
+  const { extent, margin, label: LABEL, font, radius } = geometry(size, compact);
+  const pos = (i: number) => margin + i * CELL;
   // The cursor is driven by the mouse or, when the board has focus, the arrow keys.
   const [cursor, setCursor] = useState<Point | null>(null);
   const [keyboard, setKeyboard] = useState(false);
@@ -168,10 +202,20 @@ export function Board({ state, mode, myColor, onPlay, onToggleDead }: Props) {
           </linearGradient>
         </defs>
 
-        <rect className="board__wood" width={extent} height={extent} rx={6} fill="url(#wood)" />
+        <rect className="board__wood" width={extent} height={extent} rx={radius} fill="url(#wood)" />
+        {/* Edge drawn fully inside the wood, so its anti-aliasing never bleeds onto the page. */}
+        <rect
+          className="board__edge"
+          x={1}
+          y={1}
+          width={extent - 2}
+          height={extent - 2}
+          rx={radius - 1}
+          fill="none"
+        />
 
         {/* Coordinates */}
-        <g className="board__coords" aria-hidden="true">
+        <g className="board__coords" aria-hidden="true" fontSize={font}>
           {Array.from({ length: size }, (_, i) => (
             <g key={i}>
               <text x={pos(i)} y={LABEL} dominantBaseline="central">{columnLabel(i)}</text>
@@ -264,6 +308,22 @@ export function Board({ state, mode, myColor, onPlay, onToggleDead }: Props) {
             aria-hidden="true"
           />
         )}
+
+        {/* On your move, a ko point is marked red so the block is visible
+            before you hover it. */}
+        {mode === "play" &&
+          state.illegal
+            .filter((i) => i.reason === "ko")
+            .map((i) => (
+              <circle
+                key={key(i.point)}
+                className="ko-mark"
+                cx={pos(i.point.x)}
+                cy={pos(i.point.y)}
+                r={STONE_R * 0.55}
+                aria-hidden="true"
+              />
+            ))}
 
         {/* Cursor feedback: ghost stone, illegal-point hint, or scoring ring */}
         {showGhost && cursor && (

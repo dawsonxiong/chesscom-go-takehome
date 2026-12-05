@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import type { Color, GameState } from "../api";
+import { pointLabel, type Color, type GameState } from "../api";
 import { Board, type BoardMode } from "../components/board";
+import { ConfirmDialog } from "../components/confirm-dialog";
+import { MoveList } from "../components/move-list";
 import { PlayerPlate } from "../components/player-plate";
+import { ResultCard } from "../components/result-card";
 import { ScorePanel } from "../components/score-panel";
 import { useGame, type Connection } from "../use-game";
 
@@ -12,26 +15,64 @@ const name = (c: Color) => (c === "black" ? "Black" : "White");
 function statusLine(s: GameState, me: Color | null): string {
   switch (s.status) {
     case "waiting":
-      return me === "black" ? "Waiting for your opponent to join." : "White's seat is open.";
-    case "active": {
-      const passed = s.lastMove?.kind === "pass" ? `${name(s.lastMove.color)} passed. ` : "";
-      if (me === s.toMove) return `${passed}Your move.`;
-      if (me) return `${passed}Waiting for ${name(s.toMove)}.`;
-      return `${passed}${name(s.toMove)} to play.`;
-    }
+      return me === "black" ? "Waiting for your opponent to join" : "White's seat is open";
+    case "active":
+      if (me === s.toMove) return "Your move";
+      if (me) return `Waiting for ${name(s.toMove)}`;
+      return `${name(s.toMove)} to play`;
     case "scoring": {
-      if (!me) return "Both players passed. The players are agreeing on the count.";
+      if (!me) return "Both players passed. The players are agreeing on the count";
       const them: Color = me === "black" ? "white" : "black";
-      if (s.accepted[me] && !s.accepted[them]) return `Waiting for ${name(them)} to accept the count.`;
+      if (s.accepted[me] && !s.accepted[them]) return `Waiting for ${name(them)} to accept the count`;
       if (s.accepted[them])
-        return `${name(them)} accepted this count. Accept to finish, or change the dead stones.`;
-      return "Both players passed. Click any dead groups to remove them, then accept the count.";
+        return `${name(them)} accepted this count. Accept to finish, or change the dead stones`;
+      return "Both players passed. Click any dead groups to remove them, then accept the count";
     }
     case "finished":
-      if (s.endReason === "resign") return `${name(s.winner!)} wins by resignation.`;
-      if (!s.winner) return "The game is a draw.";
-      return `${name(s.winner)} wins by ${s.result!.split("+")[1]} points.`;
+      if (s.endReason === "resign") return `${name(s.winner!)} wins by resignation`;
+      if (!s.winner) return "The game is a draw";
+      return `${name(s.winner)} wins by ${s.result!.split("+")[1]} points`;
   }
+}
+
+/**
+ * Rules that are easy to miss in the moment: a pass that one more pass turns
+ * into counting, and a ko recapture that is blocked for this move.
+ */
+type Hint = { text: string; tone: "info" | "danger" };
+
+function hints(s: GameState, me: Color | null): Hint[] {
+  if (s.status !== "active") return [];
+  const out: Hint[] = [];
+  const info = (text: string) => out.push({ text, tone: "info" });
+  if (s.lastMove?.kind === "pass") {
+    const passer = s.lastMove.color;
+    if (me === passer) info(`You passed. If ${name(s.toMove)} passes too, the game moves to counting.`);
+    else if (me) info(`${name(passer)} passed. If you pass too, the game moves to counting.`);
+    else info(`${name(passer)} passed. One more pass moves the game to counting.`);
+  }
+  const ko = s.illegal.find((i) => i.reason === "ko");
+  if (ko && me === s.toMove) {
+    out.push({
+      text: `Ko: you can't retake at ${pointLabel(ko.point, s.size)} this move. Play elsewhere first.`,
+      tone: "danger",
+    });
+  }
+  return out;
+}
+
+function CopyLinkButton() {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    await navigator.clipboard.writeText(window.location.href);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <button className="button button--small" onClick={copy}>
+      {copied ? "Copied" : "Copy Link"}
+    </button>
+  );
 }
 
 function ConnectionPill({ connection }: { connection: Connection }) {
@@ -54,9 +95,8 @@ function InviteLink() {
   };
   return (
     <div className="invite">
-      <span className="invite__label">Send this link to your opponent</span>
       <div className="invite__row">
-        <input className="invite__url" value={url} readOnly onFocus={(e) => e.target.select()} />
+        <input className="invite__url" aria-label="Invite link" value={url} readOnly onFocus={(e) => e.target.select()} />
         <button className="button" onClick={copy}>
           {copied ? "Copied" : "Copy"}
         </button>
@@ -69,6 +109,7 @@ export function GamePage() {
   const { id = "" } = useParams();
   const g = useGame(id);
   const [confirmResign, setConfirmResign] = useState(false);
+  const [resultClosed, setResultClosed] = useState(false);
 
   // The tab title tells a player in another tab when it is their turn.
   const yourMove = g.state?.status === "active" && g.state.toMove === g.myColor;
@@ -85,7 +126,7 @@ export function GamePage() {
         <h1>Game not found</h1>
         <p>The link may be mistyped, or the game was never created.</p>
         <Link className="button button--primary" to="/">
-          Start a new game
+          New Game
         </Link>
       </main>
     );
@@ -109,27 +150,57 @@ export function GamePage() {
   return (
     <div className="game-shell">
       <header className="topbar">
-        <Link to="/" className="wordmark">
-          Go
-        </Link>
-        <div className="topbar__meta">
-          <ConnectionPill connection={g.connection} />
-          {s.moveNumber > 0 && <span className="move-count">Move {s.moveNumber}</span>}
+        <div className="topbar__inner">
+          <Link to="/" className="wordmark" aria-label="Go, home">
+            <span className="wordmark__stones" aria-hidden="true">
+              <span className="stone-chip stone-chip--black" />
+              <span className="stone-chip stone-chip--white" />
+            </span>
+            Go
+          </Link>
+          <span className="topbar__title">
+            {s.size} × {s.size}
+          </span>
+          <div className="topbar__meta">
+            <ConnectionPill connection={g.connection} />
+            {s.status !== "waiting" && <CopyLinkButton />}
+          </div>
         </div>
       </header>
 
       <main className="game">
         <div className="game__board">
           <Board state={s} mode={mode} myColor={me} onPlay={g.play} onToggleDead={g.toggleDead} />
+          {s.status === "finished" && !resultClosed && (
+            <ResultCard state={s} me={me} onClose={() => setResultClosed(true)} />
+          )}
         </div>
 
         <aside className="rail" aria-label="Game controls">
-          <PlayerPlate color={top} state={s} isMe={me === top} />
+          <section className="card match" aria-label="Players">
+            <PlayerPlate color={top} state={s} isMe={me === top} />
+            <PlayerPlate color={bottom} state={s} isMe={me === bottom} />
+          </section>
 
-          <div className="rail__middle">
-            <p className={`status${s.status === "finished" ? " status--result" : ""}`} aria-live="polite">
-              {statusLine(s, me)}
-            </p>
+          <section className="card turn" aria-label="This turn">
+            <div className="turn__head">
+              <p className={`status${s.status === "finished" ? " status--result" : ""}`} aria-live="polite">
+                {statusLine(s, me)}
+              </p>
+              {s.moveNumber > 0 && <span className="move-count">Move {s.moveNumber}</span>}
+            </div>
+            {s.status === "active" && s.lastMove?.kind === "play" && s.lastMove.point && (
+              <p className="last-played">
+                <span className={`stone-chip stone-chip--${s.lastMove.color}`} aria-hidden="true" />
+                {s.lastMove.color === me ? "You" : name(s.lastMove.color)} played{" "}
+                {pointLabel(s.lastMove.point, s.size)}
+              </p>
+            )}
+            {hints(s, me).map((h) => (
+              <p key={h.text} className={`hint hint--${h.tone}`}>
+                {h.text}
+              </p>
+            ))}
 
             {s.status === "waiting" && me === "black" && <InviteLink />}
             {s.status === "waiting" && !me && (
@@ -147,30 +218,18 @@ export function GamePage() {
                 >
                   Pass
                 </button>
-                {confirmResign ? (
-                  <>
-                    <button
-                      className="button button--danger"
-                      onClick={() => {
-                        setConfirmResign(false);
-                        g.resign();
-                      }}
-                    >
-                      Confirm resign
-                    </button>
-                    <button className="button button--quiet" onClick={() => setConfirmResign(false)}>
-                      Cancel
-                    </button>
-                  </>
-                ) : (
-                  <button className="button button--quiet" onClick={() => setConfirmResign(true)}>
-                    Resign
-                  </button>
-                )}
+                <button
+                  className="button button--quiet button--destructive"
+                  onClick={() => setConfirmResign(true)}
+                >
+                  Resign
+                </button>
               </div>
             )}
 
-            {(s.status === "scoring" || s.endReason === "score") && <ScorePanel state={s} />}
+            {(s.status === "scoring" || (s.endReason === "score" && resultClosed)) && (
+              <ScorePanel state={s} />
+            )}
 
             {s.status === "scoring" && me && (
               <div className="actions">
@@ -179,18 +238,23 @@ export function GamePage() {
                   onClick={g.accept}
                   disabled={s.accepted[me] || g.pending}
                 >
-                  {s.accepted[me] ? "Accepted" : "Accept count"}
+                  {s.accepted[me] ? "Accepted" : "Accept Count"}
                 </button>
                 <button className="button button--quiet" onClick={g.resume} disabled={g.pending}>
-                  Resume play
+                  Resume Play
                 </button>
               </div>
             )}
 
-            {s.status === "finished" && (
-              <Link className="button button--primary button--self-start" to="/">
-                New game
-              </Link>
+            {s.status === "finished" && resultClosed && (
+              <div className="actions">
+                <Link className="button button--primary" to="/">
+                  New Game
+                </Link>
+                <button className="button button--quiet" onClick={() => setResultClosed(false)}>
+                  Show Result
+                </button>
+              </div>
             )}
 
             {g.error && (
@@ -198,11 +262,37 @@ export function GamePage() {
                 {g.error}
               </p>
             )}
-          </div>
+          </section>
 
-          <PlayerPlate color={bottom} state={s} isMe={me === bottom} />
+          <MoveList state={s} me={me} />
+
+          <section className="card details" aria-label="Game details">
+            <dl className="details__list">
+              <div>
+                <dt>Board</dt>
+                <dd>
+                  {s.size} × {s.size}
+                </dd>
+              </div>
+              <div>
+                <dt>Komi</dt>
+                <dd title="Points White receives for moving second">White +{s.komi}</dd>
+              </div>
+            </dl>
+          </section>
         </aside>
       </main>
+
+      <ConfirmDialog
+        open={confirmResign && canAct}
+        title="Resign this game?"
+        confirmLabel="Resign"
+        onCancel={() => setConfirmResign(false)}
+        onConfirm={() => {
+          setConfirmResign(false);
+          g.resign();
+        }}
+      />
     </div>
   );
 }
