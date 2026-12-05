@@ -605,8 +605,13 @@ dd {
   min-height: 190px;
   padding: 14px 0 6px;
 }
+.moves__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 6px 18px;
+}
 .moves__title {
-  padding: 0 18px 6px;
   font-size: 13px;
   font-weight: 500;
   letter-spacing: -0.005em;
@@ -629,14 +634,60 @@ dd {
   font-variant-numeric: tabular-nums;
   scrollbar-width: thin;
 }
+.moves__nav {
+  display: flex;
+  gap: 2px;
+  margin: -4px 0;
+}
+.moves__nav-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+.moves__nav-button svg {
+  width: 14px;
+  height: 14px;
+}
+.moves__nav-button:hover:not(:disabled) {
+  background: var(--fill);
+}
+.moves__nav-button:disabled {
+  cursor: default;
+  color: var(--tertiary);
+  opacity: 0.5;
+}
+.moves__nav-button:focus-visible,
+.moves__row:focus-visible,
+.details__link:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+/* Each row is a button: opening a move shows the board as it was then. */
 .moves__row {
   display: grid;
   grid-template-columns: 28px 12px 1fr auto;
   align-items: center;
   gap: 10px;
+  width: 100%;
   height: 34px;
   padding: 0 10px;
+  border: 0;
   border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.moves__row:hover {
+  background: var(--fill);
 }
 .moves__row .stone-chip {
   width: 12px;
@@ -655,6 +706,49 @@ dd {
 }
 .moves__row--latest {
   background: var(--fill);
+}
+.moves__row--current,
+.moves__row--current:hover {
+  background: var(--accent-tint);
+}
+.moves__row--current .moves__number,
+.moves__row--current .moves__who {
+  color: var(--accent);
+}
+
+/* Shown over the board while stepping back through the game. */
+.review-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 14px;
+  background: var(--sheet);
+  box-shadow: 0 0 0 0.5px var(--separator), 0 8px 24px rgb(0 0 0 / 0.18);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  font-size: 15px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* The opponent's undo request, with its answer buttons. */
+.undo-prompt {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--accent-tint);
+  font-size: 15px;
+}
+.undo-prompt .actions {
+  margin-top: 0;
 }
 
 /* Alert ------------------------------------------------------------------- */
@@ -719,6 +813,14 @@ dd {
 }
 .details__list dd {
   color: var(--muted);
+}
+.details__link {
+  border-radius: 4px;
+  color: var(--accent);
+  text-decoration: none;
+}
+.details__link:hover {
+  text-decoration: underline;
 }
 
 /* Player plates ----------------------------------------------------------- */

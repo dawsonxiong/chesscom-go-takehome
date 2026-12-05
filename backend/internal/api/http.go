@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -47,6 +48,10 @@ func (h *Handler) Routes() http.Handler {
 	mux.HandleFunc("POST /api/games/{id}/dead", h.toggleDead)
 	mux.HandleFunc("POST /api/games/{id}/accept", h.accept)
 	mux.HandleFunc("POST /api/games/{id}/resume", h.resume)
+	mux.HandleFunc("POST /api/games/{id}/undo", h.requestUndo)
+	mux.HandleFunc("POST /api/games/{id}/undo/accept", h.answerUndo(true))
+	mux.HandleFunc("POST /api/games/{id}/undo/decline", h.answerUndo(false))
+	mux.HandleFunc("GET /api/games/{id}/sgf", h.sgf)
 	return h.logRequests(mux)
 }
 
@@ -112,6 +117,32 @@ func (h *Handler) accept(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) resume(w http.ResponseWriter, r *http.Request) {
 	st, err := h.svc.Resume(r.Context(), r.PathValue("id"), bearer(r))
 	h.respond(w, r, http.StatusOK, st, err)
+}
+
+func (h *Handler) requestUndo(w http.ResponseWriter, r *http.Request) {
+	st, err := h.svc.RequestUndo(r.Context(), r.PathValue("id"), bearer(r))
+	h.respond(w, r, http.StatusOK, st, err)
+}
+
+func (h *Handler) answerUndo(accept bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		st, err := h.svc.AnswerUndo(r.Context(), r.PathValue("id"), bearer(r), accept)
+		h.respond(w, r, http.StatusOK, st, err)
+	}
+}
+
+// sgf downloads the game record. The id is checked by the lookup, so only a
+// real game id (lowercase letters and digits) reaches the header.
+func (h *Handler) sgf(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	text, err := h.svc.SGF(r.Context(), id)
+	if err != nil {
+		h.respond(w, r, 0, nil, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/x-go-sgf; charset=utf-8")
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="go-%s.sgf"`, id))
+	_, _ = io.WriteString(w, text)
 }
 
 // events streams the game state as Server-Sent Events. The stream is public
@@ -233,6 +264,14 @@ func errorStatus(err error) (int, string) {
 		return http.StatusUnprocessableEntity, "out_of_bounds"
 	case errors.Is(err, game.ErrNoStone):
 		return http.StatusUnprocessableEntity, "no_stone"
+	case errors.Is(err, game.ErrNothingToUndo):
+		return http.StatusUnprocessableEntity, "nothing_to_undo"
+	case errors.Is(err, game.ErrUndoPending):
+		return http.StatusConflict, "undo_pending"
+	case errors.Is(err, game.ErrUndoDeclined):
+		return http.StatusConflict, "undo_declined"
+	case errors.Is(err, game.ErrNoUndoRequest):
+		return http.StatusConflict, "no_undo_request"
 	}
 	return http.StatusInternalServerError, "internal"
 }

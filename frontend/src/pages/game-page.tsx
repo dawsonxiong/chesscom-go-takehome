@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
-import { pointLabel, type Color, type GameState } from "../api";
+import { api, pointLabel, type Color, type GameState } from "../api";
 import { Board, type BoardMode } from "../components/board";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { MoveList } from "../components/move-list";
 import { PlayerPlate } from "../components/player-plate";
 import { ResultCard } from "../components/result-card";
 import { ScorePanel } from "../components/score-panel";
+import { reviewState } from "../review";
 import { useGame, type Connection } from "../use-game";
 
 const name = (c: Color) => (c === "black" ? "Black" : "White");
+const other = (c: Color): Color => (c === "black" ? "white" : "black");
 /** The seat a joining player gets: the creator may have taken either colour. */
 const openSeat = (s: GameState): Color => (s.seats.black ? "white" : "black");
 
@@ -64,6 +66,12 @@ function hints(s: GameState, me: Color | null): Hint[] {
     if (me === passer) info(`You passed. If ${name(s.toMove)} passes too, the game moves to counting.`);
     else if (me) info(`${name(passer)} passed. If you pass too, the game moves to counting.`);
     else info(`${name(passer)} passed. One more pass moves the game to counting.`);
+  }
+  // An undo request addressed to you gets its own prompt with buttons.
+  if (s.undoRequest === me && me) info(`You asked ${name(other(me))} to undo your last move.`);
+  else if (s.undoRequest && !me) info(`${name(s.undoRequest)} asked to undo their last move.`);
+  else if (s.undoDeclined && me && s.lastMove?.color === me) {
+    info(`${name(other(me))} declined to undo your last move.`);
   }
   const ko = s.illegal.find((i) => i.reason === "ko");
   if (ko && me === s.toMove) {
@@ -140,6 +148,31 @@ export function GamePage() {
   const g = useGame(id);
   const [confirmResign, setConfirmResign] = useState(false);
   const [resultClosed, setResultClosed] = useState(false);
+  // Moves shown while stepping back through the game; null is the live game.
+  // An undo can shorten the game, so anything at or past the end is live.
+  const [viewAt, setViewAt] = useState<number | null>(null);
+  const total = g.state?.moves.length ?? 0;
+  const at = viewAt !== null && viewAt < total ? viewAt : null;
+
+  // ← and → step through the game, Esc returns to it. The board's own arrow
+  // keys (keyboard play) and text fields keep theirs.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || total === 0) return;
+      if ((e.target as Element).closest?.(".board, input, textarea, [role='dialog']")) return;
+      const from = at ?? total;
+      let next: number;
+      if (e.key === "ArrowLeft") next = from - 1;
+      else if (e.key === "ArrowRight") next = from + 1;
+      else if (e.key === "Escape" && at !== null) next = total;
+      else return;
+      if (next < 0) return;
+      e.preventDefault();
+      setViewAt(next >= total ? null : next);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [at, total]);
 
   // The tab title tells a player in another tab when it is their turn.
   const yourMove = g.state?.status === "active" && g.state.toMove === g.myColor;
@@ -171,11 +204,14 @@ export function GamePage() {
   const bottom: Color = me ?? "black";
   const top: Color = bottom === "black" ? "white" : "black";
 
+  const reviewing = at !== null;
   let mode: BoardMode = "view";
   if (me && s.status === "active" && s.toMove === me && !g.pending) mode = "play";
   if (me && s.status === "scoring") mode = "score";
+  if (reviewing) mode = "view";
 
   const canAct = me !== null && s.status === "active";
+  const askedOfMe = canAct && s.undoRequest !== null && s.undoRequest !== me;
 
   return (
     <div className="game-shell">
@@ -200,8 +236,22 @@ export function GamePage() {
 
       <main className="game">
         <div className="game__board">
-          <Board state={s} mode={mode} myColor={me} onPlay={g.play} onToggleDead={g.toggleDead} />
-          {s.status === "finished" && !resultClosed && (
+          <Board
+            state={reviewing ? reviewState(s, at) : s}
+            mode={mode}
+            myColor={me}
+            onPlay={g.play}
+            onToggleDead={g.toggleDead}
+          />
+          {reviewing && (
+            <div className="review-bar" role="status">
+              <span>{at === 0 ? "Start of game" : `Move ${at} of ${total}`}</span>
+              <button className="button button--small button--primary" onClick={() => setViewAt(null)}>
+                Back to Game
+              </button>
+            </div>
+          )}
+          {s.status === "finished" && !resultClosed && !reviewing && (
             <ResultCard state={s} me={me} onClose={() => setResultClosed(true)} />
           )}
         </div>
@@ -239,7 +289,27 @@ export function GamePage() {
               </button>
             )}
 
-            {canAct && (
+            {askedOfMe && (
+              <div className="undo-prompt" role="alert">
+                <p>
+                  {name(s.undoRequest!)} asks to undo their last move. Playing a move declines.
+                </p>
+                <div className="actions">
+                  <button
+                    className="button button--primary"
+                    onClick={() => g.answerUndo(true)}
+                    disabled={g.pending}
+                  >
+                    Allow Undo
+                  </button>
+                  <button className="button" onClick={() => g.answerUndo(false)} disabled={g.pending}>
+                    Decline
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {canAct && !askedOfMe && (
               <div className="actions">
                 <button
                   className="button"
@@ -247,6 +317,14 @@ export function GamePage() {
                   disabled={s.toMove !== me || g.pending}
                 >
                   Pass
+                </button>
+                <button
+                  className="button"
+                  onClick={g.requestUndo}
+                  disabled={s.canUndo !== me || g.pending}
+                  title="Take back your last move, if your opponent agrees"
+                >
+                  {s.undoRequest === me ? "Undo Asked" : "Undo"}
                 </button>
                 <button
                   className="button button--quiet button--destructive"
@@ -294,7 +372,7 @@ export function GamePage() {
             )}
           </section>
 
-          <MoveList state={s} me={me} />
+          <MoveList state={s} me={me} viewAt={at} onView={setViewAt} />
 
           <section className="card details" aria-label="Game details">
             <dl className="details__list">
@@ -307,6 +385,14 @@ export function GamePage() {
               <div>
                 <dt>Komi</dt>
                 <dd title="Points White receives for moving second">White +{s.komi}</dd>
+              </div>
+              <div>
+                <dt>Game record</dt>
+                <dd>
+                  <a className="details__link" href={api.sgfUrl(s.id)} download>
+                    Download SGF
+                  </a>
+                </dd>
               </div>
             </dl>
           </section>

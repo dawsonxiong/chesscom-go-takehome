@@ -21,8 +21,9 @@ export function useGame(id: string) {
 
   // Accept a snapshot unless it is older than the one we have (a POST
   // response and an SSE event for the same change can arrive in either order).
+  // Compared by version, not moveNumber: an undo lowers the move number.
   const apply = useCallback((next: GameState) => {
-    setState((cur) => (cur && next.moveNumber < cur.moveNumber ? cur : next));
+    setState((cur) => (cur && next.version < cur.version ? cur : next));
   }, []);
 
   const flash = useCallback((err: unknown) => {
@@ -107,5 +108,7 @@ export function useGame(id: string) {
     toggleDead: (p: Point) => run(() => api.toggleDead(id, token, p)),
     accept: () => run(() => api.accept(id, token)),
     resume: () => run(() => api.resume(id, token)),
+    requestUndo: () => run(() => api.requestUndo(id, token)),
+    answerUndo: (accept: boolean) => run(() => api.answerUndo(id, token, accept)),
   };
 }

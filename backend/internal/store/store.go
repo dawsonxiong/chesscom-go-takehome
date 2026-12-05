@@ -43,6 +43,8 @@ type Record struct {
 	Dead           []game.Point
 	BlackAccepted  bool
 	WhiteAccepted  bool
+	UndoBy         string // "", black, white: a player waiting on an undo request
+	UndoDeclined   bool
 	CreatedAt      time.Time
 }
 
@@ -56,6 +58,8 @@ type Derived struct {
 	Dead          []game.Point
 	BlackAccepted bool
 	WhiteAccepted bool
+	UndoBy        string // "", black, white
+	UndoDeclined  bool
 }
 
 // BothSeated reports whether both players have joined.
@@ -149,10 +153,12 @@ func (s *Store) Update(ctx context.Context, id string, fn func(*Record) (*Change
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE games SET status = ?, black_token_hash = ?, white_token_hash = ?, dead_stones = ?,
 		       black_accepted = ?, white_accepted = ?,
+		       undo_requested_by = NULLIF(?, ''), undo_declined = ?,
 		       winner = NULLIF(?, ''), result = NULLIF(?, ''), end_reason = NULLIF(?, '')
 		WHERE id = ?`,
 		ch.Derived.Status, blackHash, whiteHash, dead,
 		ch.Derived.BlackAccepted, ch.Derived.WhiteAccepted,
+		ch.Derived.UndoBy, ch.Derived.UndoDeclined,
 		ch.Derived.Winner, ch.Derived.Result, ch.Derived.EndReason, id); err != nil {
 		return fmt.Errorf("update game: %w", err)
 	}
@@ -170,7 +176,8 @@ type querier interface {
 func load(ctx context.Context, q querier, id string, forUpdate bool) (*Record, error) {
 	query := `
 		SELECT id, board_size, komi, black_token_hash, white_token_hash,
-		       dead_stones, black_accepted, white_accepted, created_at
+		       dead_stones, black_accepted, white_accepted,
+		       COALESCE(undo_requested_by, ''), undo_declined, created_at
 		FROM games WHERE id = ?`
 	if forUpdate {
 		query += " FOR UPDATE"
@@ -181,7 +188,8 @@ func load(ctx context.Context, q querier, id string, forUpdate bool) (*Record, e
 	)
 	err := q.QueryRowContext(ctx, query, id).Scan(
 		&rec.ID, &rec.Size, &rec.Komi, &rec.BlackTokenHash, &rec.WhiteTokenHash,
-		&dead, &rec.BlackAccepted, &rec.WhiteAccepted, &rec.CreatedAt)
+		&dead, &rec.BlackAccepted, &rec.WhiteAccepted,
+		&rec.UndoBy, &rec.UndoDeclined, &rec.CreatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}

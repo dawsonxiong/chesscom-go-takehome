@@ -10,6 +10,9 @@ import (
 //	active ──pass,pass──▶ scoring ──both accept──▶ finished
 //	   ▲                     │
 //	   └──────resume─────────┘        (resign from active or scoring ▶ finished)
+//
+// While active, a player may ask to take back their latest move; it is undone
+// only if the opponent agrees (see undo.go).
 type Status string
 
 const (
@@ -28,13 +31,21 @@ const (
 	// KindResume leaves the scoring phase and returns to play. It lives in the
 	// move log because it changes how subsequent moves replay.
 	KindResume MoveKind = "resume"
+	// KindUndo takes back the previous move with the opponent's consent. Like
+	// resume it is logged so that replay reproduces it; it never appears in
+	// Moves(), which is the game as it now stands.
+	KindUndo MoveKind = "undo"
 )
 
 // Move is one entry in the game's log. Point is only meaningful for KindPlay.
+// Captured is filled in by the engine (it is derived, never stored): the
+// stones a play removed, so a client can step through the game without
+// knowing the rules.
 type Move struct {
-	Color Color    `json:"color"`
-	Kind  MoveKind `json:"kind"`
-	Point Point    `json:"point"`
+	Color    Color    `json:"color"`
+	Kind     MoveKind `json:"kind"`
+	Point    Point    `json:"point"`
+	Captured []Point  `json:"captured,omitempty"`
 }
 
 // Rule violations. Callers match them with errors.Is.
@@ -48,6 +59,11 @@ var (
 	ErrKo          = errors.New("move would repeat a previous position (ko)")
 	ErrNoStone     = errors.New("no stone at that point")
 	ErrBadColor    = errors.New("invalid color")
+
+	ErrNothingToUndo = errors.New("you have no move to take back")
+	ErrUndoPending   = errors.New("an undo request is already waiting for an answer")
+	ErrUndoDeclined  = errors.New("your opponent declined to undo this move")
+	ErrNoUndoRequest = errors.New("there is no undo request to answer")
 )
 
 // EndReason records how a finished game ended.
@@ -68,8 +84,12 @@ type Game struct {
 	status   Status
 	captures [3]int // indexed by Color: stones captured *by* that color
 	history  map[string]struct{}
-	moves    []Move
-	passes   int // consecutive passes
+	moves    []Move // the game as it stands: undone moves are removed
+	passes   int    // consecutive passes
+
+	// Undo request state (see undo.go). Cleared by any move.
+	undoBy       Color // the player asking to take back their move, or Empty
+	undoDeclined bool  // the request for the current last move was declined
 
 	// Scoring-phase state.
 	dead     map[int]bool
@@ -128,6 +148,8 @@ func (g *Game) Apply(m Move) error {
 		return g.Resign(m.Color)
 	case KindResume:
 		return g.Resume(m.Color)
+	case KindUndo:
+		return g.undo(m.Color)
 	}
 	return fmt.Errorf("unknown move kind %q", m.Kind)
 }
@@ -148,7 +170,10 @@ func (g *Game) Accepted(c Color) bool {
 
 func (g *Game) Moves() []Move {
 	out := make([]Move, len(g.moves))
-	copy(out, g.moves)
+	for i, m := range g.moves {
+		m.Captured = append([]Point(nil), m.Captured...)
+		out[i] = m
+	}
 	return out
 }
 
@@ -218,10 +243,18 @@ func (g *Game) Play(color Color, p Point) error {
 	if err != nil {
 		return err
 	}
+	var removed []Point
+	if captured > 0 {
+		for i, c := range g.board.cells {
+			if c == color.Opponent() && next.cells[i] == Empty {
+				removed = append(removed, g.board.point(i))
+			}
+		}
+	}
 	g.board = next
 	g.captures[color] += captured
 	g.history[next.key()] = struct{}{}
-	g.record(Move{Color: color, Kind: KindPlay, Point: p})
+	g.record(Move{Color: color, Kind: KindPlay, Point: p, Captured: removed})
 	g.passes = 0
 	g.toMove = color.Opponent()
 	return nil
@@ -277,7 +310,12 @@ func (g *Game) Resume(color Color) error {
 	return nil
 }
 
-func (g *Game) record(m Move) { g.moves = append(g.moves, m) }
+// record appends to the log. A new move answers any open undo request.
+func (g *Game) record(m Move) {
+	g.moves = append(g.moves, m)
+	g.undoBy = Empty
+	g.undoDeclined = false
+}
 
 func (g *Game) finish(winner Color, reason EndReason) {
 	g.status = StatusFinished

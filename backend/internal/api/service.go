@@ -12,6 +12,7 @@ import (
 	"log/slog"
 
 	"gogame/internal/game"
+	"gogame/internal/sgf"
 	"gogame/internal/store"
 )
 
@@ -217,6 +218,49 @@ func (s *Service) Resume(ctx context.Context, id, token string) (*State, error) 
 	})
 }
 
+// RequestUndo asks the opponent to take back the caller's latest move.
+func (s *Service) RequestUndo(ctx context.Context, id, token string) (*State, error) {
+	return s.seated(ctx, id, token, func(_ *store.Record, g *game.Game, me game.Color) (*store.Change, error) {
+		if err := g.RequestUndo(me); err != nil {
+			return nil, err
+		}
+		return &store.Change{Derived: derived(g, true)}, nil
+	})
+}
+
+// AnswerUndo accepts or declines the opponent's undo request. An accepted
+// undo is appended to the log, so replay reproduces it.
+func (s *Service) AnswerUndo(ctx context.Context, id, token string, accept bool) (*State, error) {
+	return s.seated(ctx, id, token, func(_ *store.Record, g *game.Game, me game.Color) (*store.Change, error) {
+		if !accept {
+			if err := g.DeclineUndo(me); err != nil {
+				return nil, err
+			}
+			return &store.Change{Derived: derived(g, true)}, nil
+		}
+		logged, err := g.AcceptUndo(me)
+		if err != nil {
+			return nil, err
+		}
+		return &store.Change{NewMoves: []game.Move{logged}, Derived: derived(g, true)}, nil
+	})
+}
+
+// SGF exports the game as it stands. Public, like the state itself.
+func (s *Service) SGF(ctx context.Context, id string) (string, error) {
+	rec, err := s.store.Load(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	g, err := replay(rec)
+	if err != nil {
+		return "", err
+	}
+	return sgf.Encode(sgf.Game{
+		Size: g.Size(), Komi: g.Komi(), Date: rec.CreatedAt, Result: g.Result(), Moves: g.Moves(),
+	}), nil
+}
+
 // seated wraps mutate with seat authentication and the waiting-room check.
 func (s *Service) seated(ctx context.Context, id, token string,
 	fn func(*store.Record, *game.Game, game.Color) (*store.Change, error),
@@ -248,6 +292,7 @@ func (s *Service) mutate(ctx context.Context, id string,
 			return nil, err
 		}
 		out = buildState(rec, g)
+		out.Version += len(ch.NewMoves) // rec.Moves does not include them yet
 		return ch, nil
 	})
 	if err != nil {
@@ -270,7 +315,20 @@ func replay(rec *store.Record) (*game.Game, error) {
 	if err := g.RestoreScoring(rec.Dead, rec.BlackAccepted, rec.WhiteAccepted); err != nil {
 		return nil, fmt.Errorf("restore scoring for %s: %w", rec.ID, err)
 	}
+	if err := g.RestoreUndo(parseColor(rec.UndoBy), rec.UndoDeclined); err != nil {
+		return nil, fmt.Errorf("restore undo for %s: %w", rec.ID, err)
+	}
 	return g, nil
+}
+
+func parseColor(s string) game.Color {
+	switch s {
+	case "black":
+		return game.Black
+	case "white":
+		return game.White
+	}
+	return game.Empty
 }
 
 func seatFor(rec *store.Record, token string) game.Color {

@@ -4,7 +4,12 @@ export type Color = "black" | "white";
 export type Status = "waiting" | "active" | "scoring" | "finished";
 export type Point = { x: number; y: number };
 
-export type Move = { color: Color; kind: "play" | "pass" | "resign" | "resume"; point?: Point };
+export type Move = {
+  color: Color;
+  kind: "play" | "pass" | "resign" | "resume";
+  point?: Point;
+  captured?: Point[]; // stones this play removed
+};
 
 export type GameState = {
   id: string;
@@ -13,6 +18,7 @@ export type GameState = {
   status: Status;
   toMove: Color;
   moveNumber: number;
+  version: number; // only ever increases (unlike moveNumber, which an undo lowers)
   board: string[]; // rows of '.', 'b', 'w'
   lastMove: Move | null;
   moves: Move[]; // the full log, oldest first
@@ -34,6 +40,9 @@ export type GameState = {
   winner?: Color;
   result?: string;
   endReason?: "score" | "resign";
+  canUndo: Color | null; // who may ask to take back their move right now
+  undoRequest: Color | null; // who is waiting for an answer
+  undoDeclined: boolean; // the latest move's request was declined
 };
 
 export type Seat = { color: Color; token: string; state: GameState };
@@ -86,7 +95,11 @@ export const api = {
     call<GameState>("POST", `/api/games/${id}/dead`, token, p),
   accept: (id: string, token: string) => call<GameState>("POST", `/api/games/${id}/accept`, token),
   resume: (id: string, token: string) => call<GameState>("POST", `/api/games/${id}/resume`, token),
+  requestUndo: (id: string, token: string) => call<GameState>("POST", `/api/games/${id}/undo`, token),
+  answerUndo: (id: string, token: string, accept: boolean) =>
+    call<GameState>("POST", `/api/games/${id}/undo/${accept ? "accept" : "decline"}`, token),
   eventsUrl: (id: string) => `/api/games/${id}/events`,
+  sgfUrl: (id: string) => `/api/games/${id}/sgf`,
 };
 
 /** Human-readable explanation for an API error code. */
@@ -113,6 +126,14 @@ export function describeError(err: unknown): string {
       return "This browser doesn't hold a seat in this game.";
     case "not_found":
       return "This game doesn't exist.";
+    case "nothing_to_undo":
+      return "You can only undo your own last move, before your opponent replies.";
+    case "undo_pending":
+      return "Your undo request is waiting for an answer.";
+    case "undo_declined":
+      return "Your opponent declined to undo this move.";
+    case "no_undo_request":
+      return "That undo request is no longer open.";
     default:
       return err.message;
   }

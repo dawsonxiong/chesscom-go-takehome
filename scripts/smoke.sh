@@ -83,6 +83,30 @@ events=$(grep -c '^event: state' $TMP/sse || true)
 [[ $events -ge 15 ]] || { echo "FAIL: SSE delivered only $events events"; exit 1; }
 echo "→ SSE delivered $events state events"
 
+echo "→ SGF export"
+code=$(curl -s -o $TMP/sgf -D $TMP/hdr -w '%{http_code}' "$BASE/api/games/$ID/sgf")
+[[ $code == 200 ]] && grep -qi 'content-disposition: attachment' $TMP/hdr && grep -q '^(;GM\[1\]FF\[4\]' $TMP/sgf \
+  && grep -q 'RE\[W+4.5\]' $TMP/sgf && grep -q '^;B\[ba\];W\[ca\]' $TMP/sgf || { echo "FAIL: sgf"; cat $TMP/sgf; exit 1; }
+pass=$((pass + 1))
+
+echo "→ undo by consent"
+req POST /api/games "" '{"size":9}'; ID=$(jq -r .state.id <<<"$BODY"); B=$(jq -r .token <<<"$BODY")
+req POST "/api/games/$ID/join"; W=$(jq -r .token <<<"$BODY")
+play "$B" 2 2;                                 expect 200
+[[ $(jq -r .canUndo <<<"$BODY") == black ]] || { echo "FAIL: canUndo"; exit 1; }
+req POST "/api/games/$ID/undo" "$W";           expect 422 nothing_to_undo
+req POST "/api/games/$ID/undo" "$B";           expect 200
+req POST "/api/games/$ID/undo" "$B";           expect 409 undo_pending
+req POST "/api/games/$ID/undo/accept" "$B";    expect 409 no_undo_request
+req POST "/api/games/$ID/undo/decline" "$W";   expect 200
+req POST "/api/games/$ID/undo" "$B";           expect 409 undo_declined
+play "$W" 6 6;                                 expect 200
+req POST "/api/games/$ID/undo" "$W";           expect 200
+req POST "/api/games/$ID/undo/accept" "$B";    expect 200
+jq -e '.moveNumber == 1 and .toMove == "white" and (.moves | length) == 1 and .undoRequest == null' <<<"$BODY" >/dev/null \
+  || { echo "FAIL: undo not applied: $BODY"; exit 1; }
+play "$W" 6 6;                                 expect 200   # same move is legal again
+
 echo "→ creator picks a colour"
 MAIN=$ID
 req POST /api/games "" '{"size":9,"color":"purple"}';  expect 400 bad_request
