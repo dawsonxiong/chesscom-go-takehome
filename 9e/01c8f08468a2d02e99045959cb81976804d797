@@ -1,0 +1,20 @@
+backend/internal/api/state.go
+  s_7c64df1563339f::t_80aa3ef4d4c6f1 22,83-90,113-119
+  s_7c64df1563339f::t_986232c600e4ce 120-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9e01c8f08468a2d02e99045959cb81976804d797",
+  "prompts": {},
+  "sessions": {
+    "s_7c64df1563339f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "13eb720f-8b66-4412-94a5-377442f48aa9",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
