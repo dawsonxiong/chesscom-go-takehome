@@ -1,0 +1,22 @@
+DECISIONS.md
+  s_0bebd89adeb29f::t_7bd60258fa8b67 186-211
+README.md
+  s_0bebd89adeb29f::t_4802df3c14461c 71,78,84-91,97-99,128
+  s_0bebd89adeb29f::t_7bd60258fa8b67 64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d6b864efa58c6330e4ef864b1ac64a04a8e0e61d",
+  "prompts": {},
+  "sessions": {
+    "s_0bebd89adeb29f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "65a9d739-ff90-43c1-be0c-a6eba37ed12f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
