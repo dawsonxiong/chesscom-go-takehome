@@ -21,12 +21,12 @@ function statusLine(s: GameState, me: Color | null): string {
       if (me) return `Waiting for ${name(s.toMove)}`;
       return `${name(s.toMove)} to play`;
     case "scoring": {
-      if (!me) return "Both players passed. The players are agreeing on the count";
+      // Short headline; the instructions live in a hint below it.
+      if (!me) return "Counting the score";
       const them: Color = me === "black" ? "white" : "black";
-      if (s.accepted[me] && !s.accepted[them]) return `Waiting for ${name(them)} to accept the count`;
-      if (s.accepted[them])
-        return `${name(them)} accepted this count. Accept to finish, or change the dead stones`;
-      return "Both players passed. Click any dead groups to remove them, then accept the count";
+      if (s.accepted[me] && !s.accepted[them]) return `Waiting for ${name(them)} to accept`;
+      if (s.accepted[them]) return `${name(them)} accepted the count`;
+      return "Count the score";
     }
     case "finished":
       if (s.endReason === "resign") return `${name(s.winner!)} wins by resignation`;
@@ -42,9 +42,15 @@ function statusLine(s: GameState, me: Color | null): string {
 type Hint = { text: string; tone: "info" | "danger" };
 
 function hints(s: GameState, me: Color | null): Hint[] {
-  if (s.status !== "active") return [];
   const out: Hint[] = [];
   const info = (text: string) => out.push({ text, tone: "info" });
+  if (s.status === "scoring") {
+    if (!me) info("Both players passed. They are marking dead stones and agreeing on the count.");
+    else if (s.accepted[me]) info("Changing the dead stones withdraws both acceptances.");
+    else info("Both players passed. Click any dead group to remove it, then accept the count.");
+    return out;
+  }
+  if (s.status !== "active") return out;
   if (s.lastMove?.kind === "pass") {
     const passer = s.lastMove.color;
     if (me === passer) info(`You passed. If ${name(s.toMove)} passes too, the game moves to counting.`);
@@ -61,16 +67,31 @@ function hints(s: GameState, me: Color | null): Hint[] {
   return out;
 }
 
-function CopyLinkButton() {
-  const [copied, setCopied] = useState(false);
+/**
+ * Copies this game's URL. The Clipboard API is missing or rejects outside a
+ * secure context (e.g. plain HTTP on a LAN address), so failure is reported
+ * instead of silently doing nothing.
+ */
+function useCopyLink() {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copy = async () => {
-    await navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+    window.setTimeout(() => setState("idle"), 2000);
   };
+  const labels = { idle: "", copied: "Copied", failed: "Copy failed" };
+  return { copy, label: labels[state] };
+}
+
+function CopyLinkButton() {
+  const { copy, label } = useCopyLink();
   return (
     <button className="button button--small" onClick={copy}>
-      {copied ? "Copied" : "Copy Link"}
+      {label || "Copy Link"}
     </button>
   );
 }
@@ -86,19 +107,20 @@ function ConnectionPill({ connection }: { connection: Connection }) {
 }
 
 function InviteLink() {
-  const [copied, setCopied] = useState(false);
-  const url = window.location.href;
-  const copy = async () => {
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 2000);
-  };
+  const { copy, label } = useCopyLink();
   return (
     <div className="invite">
       <div className="invite__row">
-        <input className="invite__url" aria-label="Invite link" value={url} readOnly onFocus={(e) => e.target.select()} />
+        {/* Selectable, so the link can still be copied by hand if the clipboard is unavailable. */}
+        <input
+          className="invite__url"
+          aria-label="Invite link"
+          value={window.location.href}
+          readOnly
+          onFocus={(e) => e.target.select()}
+        />
         <button className="button" onClick={copy}>
-          {copied ? "Copied" : "Copy"}
+          {label || "Copy"}
         </button>
       </div>
     </div>

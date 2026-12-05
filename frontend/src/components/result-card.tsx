@@ -21,7 +21,8 @@ export function ResultCard({ state: s, me, onClose }: Props) {
   }, [onClose]);
 
   const winner = s.winner ?? null;
-  const loser: Color | null = winner ? (winner === "black" ? "white" : "black") : null;
+  let loser: Color | null = null;
+  if (winner) loser = winner === "black" ? "white" : "black";
 
   let headline = "A draw";
   if (winner && me) headline = winner === me ? "You win" : "You lose";
@@ -38,9 +39,12 @@ export function ResultCard({ state: s, me, onClose }: Props) {
 
   const score = s.endReason === "score" ? s.score : undefined;
 
+  let outcomeClass = "";
+  if (winner && me) outcomeClass = winner === me ? " result__card--won" : " result__card--lost";
+
   return (
     <div className="result" role="dialog" aria-modal="false" aria-labelledby="result-title">
-      <div className={`result__card${winner && me ? (winner === me ? " result__card--won" : " result__card--lost") : ""}`}>
+      <div className={`result__card${outcomeClass}`}>
         <div className="result__stones" aria-hidden="true">
           {winner ? (
             <span className={`stone-chip stone-chip--lg stone-chip--${winner}`} />

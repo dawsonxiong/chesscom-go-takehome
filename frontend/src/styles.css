@@ -62,23 +62,6 @@
   }
 }
 
-/* In dark mode a black stone sits on a near-black card; a faint light rim
-   keeps its edge, the way Apple outlines dark glyphs on dark materials. */
-@media (prefers-color-scheme: dark) {
-  .stone-chip--black,
-  .stone-chip--lg.stone-chip--black {
-    box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.2),
-      0 1px 1.5px rgb(0 0 0 / 0.35);
-  }
-  .plate--to-move .plate__who .stone-chip--black {
-    box-shadow:
-      inset 0 0 0 1px rgb(255 255 255 / 0.2),
-      0 0 0 2.5px var(--surface),
-      0 0 0 4.5px var(--accent);
-  }
-}
-
 *,
 *::before,
 *::after {
@@ -137,6 +120,24 @@ dd {
   box-shadow:
     inset 0 0 0 0.5px rgb(0 0 0 / 0.12),
     0 3px 6px rgb(0 0 0 / 0.18);
+}
+
+/* In dark mode a black stone sits on a near-black card; a faint light rim
+   keeps its edge, the way Apple outlines dark glyphs on dark materials.
+   Kept after the base chip rules: same specificity, so source order decides. */
+@media (prefers-color-scheme: dark) {
+  .stone-chip--black,
+  .stone-chip--lg.stone-chip--black {
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.2),
+      0 1px 1.5px rgb(0 0 0 / 0.35);
+  }
+  .plate--to-move .plate__who .stone-chip--black {
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.2),
+      0 0 0 2.5px var(--surface),
+      0 0 0 4.5px var(--accent);
+  }
 }
 
 /* Buttons -----------------------------------------------------------------
@@ -432,7 +433,10 @@ dd {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  height: var(--board);
+  /* At least as tall as the board; taller when the cards need it, so the
+     move list is never squeezed to nothing on short screens or while the
+     score table is showing. */
+  min-height: var(--board);
 }
 .card {
   border-radius: var(--radius);
@@ -535,8 +539,11 @@ dd {
 .moves {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 0;
+  /* A 0px basis (not flex: 1's 0%, which resolves to content height in an
+     auto-height column) lets the list fill spare room but never grow the
+     rail by itself; min-height keeps about four moves visible. */
+  flex: 1 1 0px;
+  min-height: 190px;
   padding: 14px 0 6px;
 }
 .moves__title {
@@ -1166,9 +1173,11 @@ dd {
     padding: 12px 12px 24px;
   }
   .rail {
-    height: auto;
+    min-height: 0;
   }
   .moves {
+    flex: none;
+    min-height: 0;
     max-height: 260px;
   }
   .topbar__inner {

@@ -14,6 +14,11 @@ function describe(m: Move, size: number): string {
   }
 }
 
+function who(c: Color, me: Color | null): string {
+  if (c === me) return "You";
+  return c === "black" ? "Black" : "White";
+}
+
 /** The game so far, newest at the bottom, kept scrolled to the latest move. */
 export function MoveList({ state, me }: { state: GameState; me: Color | null }) {
   const scroller = useRef<HTMLOListElement>(null);
@@ -39,7 +44,7 @@ export function MoveList({ state, me }: { state: GameState; me: Color | null }) 
             >
               <span className="moves__number">{i + 1}</span>
               <span className={`stone-chip stone-chip--${m.color}`} aria-hidden="true" />
-              <span className="moves__who">{m.color === me ? "You" : m.color === "black" ? "Black" : "White"}</span>
+              <span className="moves__who">{who(m.color, me)}</span>
               <span className="moves__what">{describe(m, state.size)}</span>
             </li>
           ))}
