@@ -1,0 +1,39 @@
+frontend/src/pages/game-page.tsx
+  s_0bebd89adeb29f::t_e4c525ee64d074 18
+  s_0bebd89adeb29f::t_9151729f5f5de1 228,262
+frontend/src/components/stone-mark.tsx
+  s_0bebd89adeb29f::t_e4c525ee64d074 1-14
+frontend/src/components/result-card.tsx
+  s_0bebd89adeb29f::t_e4c525ee64d074 4,52
+frontend/src/styles.css
+  s_0bebd89adeb29f::t_e4c525ee64d074 127-141,238,473-474,1241-1243,1352-1355
+frontend/src/pages/home.tsx
+  s_0bebd89adeb29f::t_e4c525ee64d074 4
+  s_0bebd89adeb29f::t_ef9f88af99d671 61
+DECISIONS.md
+  s_0bebd89adeb29f::t_5f24639624e9c2 142-145
+frontend/public/favicon.svg
+  s_0bebd89adeb29f::t_dccab1cccf6396 1-24,28
+  s_0bebd89adeb29f::t_b870dd4dbf6cc8 25-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "3b7f5aab9149a3b3362751aa82ffcad072cec412",
+  "prompts": {},
+  "humans": {
+    "h_1a0e607fe5f58f": {
+      "author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  },
+  "sessions": {
+    "s_0bebd89adeb29f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "65a9d739-ff90-43c1-be0c-a6eba37ed12f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
