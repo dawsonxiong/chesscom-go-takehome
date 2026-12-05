@@ -19,6 +19,7 @@ type State struct {
 	MoveNumber int                 `json:"moveNumber"` // moves played so far; echo it back when moving
 	Board      []string            `json:"board"`      // rows of '.', 'b', 'w'
 	LastMove   *MoveView           `json:"lastMove"`
+	Moves      []MoveView          `json:"moves"` // the full log, oldest first
 	Captures   ByColor[int]        `json:"captures"`
 	Illegal    []game.IllegalPoint `json:"illegal"`
 	Seats      ByColor[bool]       `json:"seats"`
@@ -79,13 +80,14 @@ func buildState(rec *store.Record, g *game.Game) State {
 	if s.Illegal == nil {
 		s.Illegal = []game.IllegalPoint{}
 	}
-	if m, ok := g.LastMove(); ok {
-		mv := &MoveView{Color: m.Color.String(), Kind: string(m.Kind)}
-		if m.Kind == game.KindPlay {
-			p := m.Point
-			mv.Point = &p
-		}
-		s.LastMove = mv
+	log := g.Moves()
+	s.Moves = make([]MoveView, len(log))
+	for i, m := range log {
+		s.Moves[i] = moveView(m)
+	}
+	if len(log) > 0 {
+		last := s.Moves[len(log)-1]
+		s.LastMove = &last
 	}
 	// Show the running count while scoring and the final count after a scored
 	// finish; a resignation has no meaningful count.
@@ -106,6 +108,15 @@ func buildState(rec *store.Record, g *game.Game) State {
 		s.EndReason = string(g.EndReason())
 	}
 	return s
+}
+
+func moveView(m game.Move) MoveView {
+	mv := MoveView{Color: m.Color.String(), Kind: string(m.Kind)}
+	if m.Kind == game.KindPlay {
+		p := m.Point
+		mv.Point = &p
+	}
+	return mv
 }
 
 func derived(g *game.Game, whiteSeated bool) store.Derived {
