@@ -61,32 +61,42 @@ backend/
   cmd/server/          entry point: config, DB connect + migrate, HTTP server, graceful shutdown
   internal/game/       rules engine (pure Go, no I/O) + table-driven and randomized property tests
   internal/store/      MySQL access: row-locked update transaction, embedded migrations
+  internal/sgf/        game record export (SGF FF[4])
   internal/api/        HTTP handlers, error→status mapping, SSE, in-process broadcast hub
   migrations/          schema (games, moves)
 frontend/
   src/components/      board (SVG), player plates, move list, score table, result card, dialogs
   src/pages/           home (new game), game page
   src/use-game.ts      state from SSE + actions; never updates the board optimistically
+  src/review.ts        past positions from the move log and each move's captures
 deploy/                kind cluster config and kustomize manifests
 scripts/smoke.sh       end-to-end HTTP check of every rule the API enforces
 ```
 
 ### Rules implemented
 
-- 9×9, 13×13 or 19×19; Black moves first; komi 7.5.
+- 9×9, 13×13 or 19×19; the creator plays Black, White or a random colour; Black moves first; komi 7.5.
 - Captures, suicide is illegal, **positional superko** (no move may recreate any earlier board position;
   this covers simple ko and longer cycles like triple ko).
 - Two consecutive passes start counting: either player clicks groups to mark them dead, both accept, and
   any change withdraws acceptance. Either player can resume play instead. Resign any time.
 - **Area scoring:** living stones + surrounded empty points; points bordering both colors (dame, seki) are neutral.
+- **Undo by consent:** after moving, a player may ask to take that move back; the opponent allows or declines
+  (playing on also declines). One request per move.
+
+### Also
+
+- **Review:** open any move in the move list (or step with ← and →) to see the board as it was; Esc returns to
+  the game. Play continues live meanwhile.
+- **SGF export:** "Download SGF" on the game page, or `GET /api/games/{id}/sgf`, opens in any Go program.
 
 ### Testing
 
 | What | How |
 | --- | --- |
-| Rules engine | `make test`: captures, suicide vs capture-that-looks-like-suicide, ko, snapback, a constructed superko cycle, scoring with dead stones, plus 200 random games checking after every move that the advertised illegal points match what the engine rejects, no chain is left without liberties, and replaying the log reproduces the game |
-| HTTP API | `make smoke`: 29 checks covering auth (401), turn order (403), stale move numbers (409), ko/occupied/out-of-bounds (422), scoring and SSE delivery |
-| UI | Played in the browser: hover preview, ko hint, captures, keyboard play, scoring, mobile layout |
+| Rules engine | `make test`: captures, suicide vs capture-that-looks-like-suicide, ko, snapback, a constructed superko cycle, scoring with dead stones, undo (including that an undone position no longer counts for superko), SGF output, plus 200 random games with random undos checking after every move that the advertised illegal points match what the engine rejects, no chain is left without liberties, replaying the log reproduces the game, and stepping through each move's captures rebuilds the board |
+| HTTP API | `make smoke`: 48 checks covering auth (401), turn order (403), stale move numbers (409), ko/occupied/out-of-bounds (422), scoring, SSE delivery, undo requests, SGF download and colour choice |
+| UI | Played in the browser: hover preview, ko hint, captures, keyboard play, scoring, review, undo both ways, mobile layout |
 
 ## Decisions and trade-offs
 
@@ -115,7 +125,7 @@ The full log, with alternatives for each choice, is in [DECISIONS.md](DECISIONS.
    several backend replicas with rolling deploys and no downtime.
 2. **Accounts and reconnecting from another device**, then ratings and matchmaking.
 3. **Clocks** (Fischer or byo-yomi), with time stored server-side and the clock enforced at move validation.
-4. **Game review:** step back through a finished game from the move list, and SGF export. The log already has the data.
+4. **Analysis:** try variations from a reviewed position, and SGF import.
 5. **Pass-and-play** on one screen, and handicap stones.
 6. Frontend tests (component tests for the board's states, a Playwright run of a full game) and CI running
    `go test`, the smoke test and the frontend build on every push.

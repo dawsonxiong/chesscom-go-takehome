@@ -183,3 +183,29 @@ Copying the invite link reports failure, because the Clipboard API is unavailabl
   waits for the joiner's first move.
 - **Default is Black**, the previous behaviour, so an API call without `color` behaves as before.
 - **Schema:** `black_token_hash` became nullable (migration 002); "waiting" now means either seat is empty.
+
+### D23. Undo by consent, logged as a move
+- **Rule:** you may ask to take back only your own latest play or pass, before the opponent replies; the
+  opponent allows or declines, and playing on declines. One request per move, so a declined request can't nag.
+  Only while in play: counting already has Resume.
+- **Alternatives:** deleting the move row (the log stops being append-only and loses what happened); undo
+  without consent (fine for pass-and-play, not for two people); undoing back to your move after the opponent
+  replied (OGS allows it, but it removes the opponent's move too, which needs more explaining than it is worth).
+- **How:** an accepted undo appends an `undo` entry and the engine rebuilds from the remaining moves. Rebuilding
+  instead of reversing keeps captures, passes and the superko history exact: the undone position no longer
+  counts, so the same move can be played again. The open request is transient state on the game row, like
+  scoring acceptance (migration 003).
+- **Consequence:** `moveNumber` can now go down, so states carry a `version` (log entries, undos included) that
+  only increases, and clients order snapshots by it.
+
+### D24. Review steps through the move log without client rules
+- Each play in the state carries the stones it captured, so the client rebuilds any past position by placing
+  and removing stones: no rules in TypeScript (D15 holds), no extra request, and stepping is instant.
+- **Alternatives:** a positions endpoint (a round trip per step or a large payload); replaying the rules in TS.
+- Reviewing never pauses the game: turn, hints and actions stay live; the board shows the past position read-only
+  with a "Back to Game" bar. ← and → step, Esc returns, except while the board or a text field has focus.
+
+### D25. SGF export on the server
+- Written by the Go side from the same replay as everything else (`internal/sgf`, FF[4], `RU[Chinese]` as the
+  closest match to area scoring with superko), so a game is exportable by URL, mid-game included.
+- Resume and resign entries are not SGF moves: play simply continues after passes, and resignation goes in RE.
