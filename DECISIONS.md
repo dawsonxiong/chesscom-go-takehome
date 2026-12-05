@@ -130,9 +130,17 @@ Handicap, clocks/time control, undo requests, chat, AI opponent, accounts/rating
 - **Why:** the server stays the single authority, and the UI can still suppress the hover stone on a ko or
   suicide point and explain why. The server re-validates every move regardless.
 
-### D16. Visual direction — calm and minimal
-Warm wood board, neutral page, subtly shaded stones, side panel with player cards, captures, turn
-indicator, pass/resign. Hover ghost, last-move ring, coordinates, capture fade.
+### D16. Visual direction: calm, native-feeling, light and dark
+Originally a moss/indigo light theme with Instrument Sans. Restyled before submission in Apple's design
+language: system font stack (no web font to load), semantic colour tokens with a `prefers-color-scheme: dark`
+variant, borders over shadows, and a warm wood board in both themes.
+- **Rail, top to bottom:** player plates (opponent on top, you at the bottom; stones captured shown as a lid of
+  prisoners), the turn card (one status line, any rule hint, the actions), the move list, then game details.
+- **Resign asks first** in a dialog; a stray click should not end a game. Pass does not, since a single pass
+  is undoable by playing on.
+- **The result is a card over the board**, dismissible so the final position can be studied.
+- **The rail never squeezes the move list away.** The rail grows past the board's height rather than shrinking
+  the move list below four rows; during counting the score table needs that room.
 
 ## Made during the build
 
@@ -156,3 +164,15 @@ indicator, pass/resign. Hover ghost, last-move ring, coordinates, capture fade.
 ### D19. Tooling
 - Frontend: pnpm, TypeScript strict, oxlint. Backend: `go vet`, `gofmt`. No test or lint dependency was added to
   the Go module; the engine tests use only the standard library.
+
+### D20. Every state carries the full move log
+- **Alternatives:** a separate `/moves` endpoint fetched on demand; sending only the new move over SSE.
+- **Why:** the move list needs the whole log, and snapshots keep the client stateless: a reconnect or a missed
+  event repairs itself. A 19×19 game is a few hundred short entries, so the payload stays small. If it ever
+  matters, SSE can send deltas keyed by move number.
+
+### D21. The UI explains counting while it happens
+Counting is the step new players get stuck on, so the turn card says what to do (click dead groups, then
+accept), that changing the dead stones withdraws both acceptances, and when the opponent is waiting on you.
+Copying the invite link reports failure, because the Clipboard API is unavailable outside a secure context
+(plain HTTP on a LAN address); the link is also shown in a selectable field.

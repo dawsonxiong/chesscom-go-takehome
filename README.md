@@ -3,7 +3,7 @@
 A real-time, two-player game of Go. Start a game, send the link, play.
 
 - **Backend:** Go (`net/http`, pure rules engine, MySQL)
-- **Frontend:** React + TypeScript + plain CSS, SVG board
+- **Frontend:** React + TypeScript + plain CSS, SVG board, light and dark themes
 - **Infra:** Docker images on a local Kubernetes (kind) cluster
 
 ## Run it
@@ -64,7 +64,7 @@ backend/
   internal/api/        HTTP handlers, error→status mapping, SSE, in-process broadcast hub
   migrations/          schema (games, moves)
 frontend/
-  src/components/      board (SVG), player plates, score table
+  src/components/      board (SVG), player plates, move list, score table, result card, dialogs
   src/pages/           home (new game), game page
   src/use-game.ts      state from SSE + actions; never updates the board optimistically
 deploy/                kind cluster config and kustomize manifests
@@ -115,7 +115,7 @@ The full log, with alternatives for each choice, is in [DECISIONS.md](DECISIONS.
    several backend replicas with rolling deploys and no downtime.
 2. **Accounts and reconnecting from another device**, then ratings and matchmaking.
 3. **Clocks** (Fischer or byo-yomi), with time stored server-side and the clock enforced at move validation.
-4. **Move history and review:** a move list, stepping back through the game, SGF export. The log already has the data.
+4. **Game review:** step back through a finished game from the move list, and SGF export. The log already has the data.
 5. **Pass-and-play** on one screen, and handicap stones.
 6. Frontend tests (component tests for the board's states, a Playwright run of a full game) and CI running
    `go test`, the smoke test and the frontend build on every push.
