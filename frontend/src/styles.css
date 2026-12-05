@@ -124,6 +124,21 @@ dd {
     0 3px 6px rgb(0 0 0 / 0.18);
 }
 
+/* The mark: white laid over black by 30% of a stone, at any --mark size.
+   public/favicon.svg uses the same proportions. */
+.stone-mark {
+  --mark: 16px;
+  display: inline-flex;
+  flex: none;
+}
+.stone-mark .stone-chip {
+  width: var(--mark);
+  height: var(--mark);
+}
+.stone-mark .stone-chip + .stone-chip {
+  margin-left: calc(var(--mark) * -0.3);
+}
+
 /* In dark mode a black stone sits on a near-black card; a faint light rim
    keeps its edge, the way Apple outlines dark glyphs on dark materials.
    Kept after the base chip rules: same specificity, so source order decides. */
@@ -220,15 +235,8 @@ dd {
   text-align: center;
 }
 .home__mark {
-  display: inline-flex;
+  --mark: 40px;
   margin-bottom: 28px;
-}
-.home__mark .stone-chip {
-  width: 40px;
-  height: 40px;
-}
-.home__mark .stone-chip + .stone-chip {
-  margin-left: -12px;
 }
 .home__title {
   font-family:
@@ -462,15 +470,8 @@ dd {
   color: var(--ink);
   text-decoration: none;
 }
-.wordmark__stones {
-  display: inline-flex;
-}
-.wordmark__stones .stone-chip {
-  width: 16px;
-  height: 16px;
-}
-.wordmark__stones .stone-chip + .stone-chip {
-  margin-left: -5px;
+.wordmark__mark {
+  --mark: 16px;
 }
 .topbar__title {
   position: absolute;
@@ -1237,8 +1238,10 @@ dd {
 .result__stones .stone-chip {
   animation: drop-in 520ms cubic-bezier(0.2, 0.9, 0.3, 1.25) 260ms both;
 }
+.result__mark {
+  --mark: 56px;
+}
 .result__stones .stone-chip + .stone-chip {
-  margin-left: -14px;
   animation-delay: 340ms;
 }
 .result__title {
@@ -1345,6 +1348,10 @@ dd {
   margin: 0 auto;
   padding: 22vh 24px;
   text-align: center;
+}
+.empty__mark {
+  --mark: 32px;
+  margin-bottom: 8px;
 }
 .empty h1 {
   font-size: 34px;

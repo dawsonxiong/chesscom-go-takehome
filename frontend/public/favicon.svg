@@ -1,1 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#E2B467"/><circle cx="12" cy="13" r="7" fill="#1D2320"/><circle cx="21" cy="20" r="7" fill="#F7F6F1" stroke="#3A2A16" stroke-width=".8"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The app's mark (src/components/stone-mark.tsx): white laid over black by
+       30% of a stone. Transparent, so the tab bar shows through; each stone
+       gets an edge only where it would vanish into the browser's theme. -->
+  <style>
+    .black-edge { stroke: transparent; }
+    .white-edge { stroke: rgb(0 0 0 / 0.22); }
+    @media (prefers-color-scheme: dark) {
+      .black-edge { stroke: rgb(255 255 255 / 0.35); }
+      .white-edge { stroke: transparent; }
+    }
+  </style>
+  <defs>
+    <radialGradient id="black" cx="0.34" cy="0.28" r="0.98">
+      <stop offset="0" stop-color="#62686a" />
+      <stop offset="0.46" stop-color="#25292b" />
+      <stop offset="1" stop-color="#0c0e0f" />
+    </radialGradient>
+    <radialGradient id="white" cx="0.34" cy="0.28" r="0.98">
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="0.62" stop-color="#efeee8" />
+      <stop offset="1" stop-color="#cdcabe" />
+    </radialGradient>
+  </defs>
+  <!-- Diameter 18, centres 12.6 apart (70% of a stone): 31.95 wide with edges. -->
+  <circle class="black-edge" cx="9.7" cy="16" r="9" fill="url(#black)" stroke-width="0.75" />
+  <circle class="white-edge" cx="22.3" cy="16" r="9" fill="url(#white)" stroke-width="0.75" />
+</svg>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { api, describeError, MAX_NAME_LENGTH, type ColorChoice } from "../api";
+import { StoneMark } from "../components/stone-mark";
 import { loadName, saveName, saveSeat } from "../seats";
 
 const SIZES = [
@@ -57,10 +58,7 @@ export function Home() {
 
   return (
     <main className="home">
-      <span className="home__mark" aria-hidden="true">
-        <span className="stone-chip stone-chip--black" />
-        <span className="stone-chip stone-chip--white" />
-      </span>
+      <StoneMark className="home__mark" />
       <h1 className="home__title">Play Go with a friend</h1>
 
       <fieldset className="sizes">

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { playerName, type Color, type GameState } from "../api";
+import { StoneMark } from "./stone-mark";
 
 type Props = {
   state: GameState;
@@ -48,10 +49,7 @@ export function ResultCard({ state: s, me, onClose }: Props) {
           {winner ? (
             <span className={`stone-chip stone-chip--lg stone-chip--${winner}`} />
           ) : (
-            <>
-              <span className="stone-chip stone-chip--lg stone-chip--black" />
-              <span className="stone-chip stone-chip--lg stone-chip--white" />
-            </>
+            <StoneMark className="result__mark" large />
           )}
         </div>
         <h2 id="result-title" className="result__title">

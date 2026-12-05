@@ -15,6 +15,7 @@ import { MoveList } from "../components/move-list";
 import { PlayerPlate } from "../components/player-plate";
 import { ResultCard } from "../components/result-card";
 import { ScorePanel } from "../components/score-panel";
+import { StoneMark } from "../components/stone-mark";
 import { reviewState } from "../review";
 import { loadName } from "../seats";
 import { useGame, type Connection } from "../use-game";
@@ -224,6 +225,7 @@ export function GamePage() {
   if (g.notFound) {
     return (
       <main className="empty">
+        <StoneMark className="empty__mark" />
         <h1>Game not found</h1>
         <p>The link may be mistyped, or the game was never created.</p>
         <Link className="button button--primary" to="/">
@@ -257,10 +259,7 @@ export function GamePage() {
       <header className="topbar">
         <div className="topbar__inner">
           <Link to="/" className="wordmark" aria-label="Go, home">
-            <span className="wordmark__stones" aria-hidden="true">
-              <span className="stone-chip stone-chip--black" />
-              <span className="stone-chip stone-chip--white" />
-            </span>
+            <StoneMark className="wordmark__mark" />
             Go
           </Link>
           <span className="topbar__title">

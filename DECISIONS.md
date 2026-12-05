@@ -139,6 +139,10 @@ variant, borders over shadows, and a warm wood board in both themes.
 - **Resign asks first** in a dialog; a stray click should not end a game. Pass does not, since a single pass
   is undoable by playing on.
 - **The result is a card over the board**, dismissible so the final position can be studied.
+- **One mark everywhere:** a black stone with a white one laid over it by 30% of a stone, as a single
+  `StoneMark` component (top bar, home, a drawn result, not-found page) and the same shape in `favicon.svg`. The
+  favicon is transparent and carries its own `prefers-color-scheme` rule, so in a dark tab bar the black stone
+  gains a light rim and in a light one the white stone gains a soft edge, as the in-app chips do.
 - **The rail never squeezes the move list away.** The rail grows past the board's height rather than shrinking
   the move list below four rows; during counting the score table needs that room.
 
