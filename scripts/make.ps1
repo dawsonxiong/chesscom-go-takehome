@@ -31,13 +31,20 @@ function RepoPath {
     return $p
 }
 
+# The program itself, never a function or alias of the same name: PowerShell
+# looks names up case-insensitively and prefers functions, so a helper named
+# like a tool would otherwise call itself.
+function Get-Program([string]$name) {
+    return Get-Command $name -CommandType Application -ErrorAction Stop | Select-Object -First 1
+}
+
 # Runs a native command and stops on a non-zero exit code, which PowerShell
 # does not do by itself. A plain function, so "--context" style arguments
 # pass through untouched instead of being parsed as PowerShell parameters.
 function Run {
     $exe = $args[0]
     $rest = @($args | Select-Object -Skip 1)
-    & $exe @rest
+    & (Get-Program $exe) @rest
     if ($LASTEXITCODE -ne 0) { throw "'$exe $($rest -join ' ')' failed (exit code $LASTEXITCODE)." }
 }
 
@@ -48,11 +55,11 @@ function Test-Native {
     $rest = @($args | Select-Object -Skip 1)
     $saved = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
-    try { & $exe @rest *> $null } catch { return $false } finally { $ErrorActionPreference = $saved }
+    try { & (Get-Program $exe) @rest *> $null } catch { return $false } finally { $ErrorActionPreference = $saved }
     return ($LASTEXITCODE -eq 0)
 }
 
-function Kubectl { Run kubectl --context $Ctx -n $Ns @args }
+function Invoke-Kubectl { Run kubectl --context $Ctx -n $Ns @args }
 
 function Assert-Tools([string[]]$tools) {
     foreach ($t in $tools) {
@@ -93,11 +100,11 @@ function Invoke-Up {
 
     Run kubectl --context $Ctx apply -k (RepoPath deploy k8s)
     # Images keep the same :dev tag, so restart to pick up freshly loaded ones.
-    Kubectl rollout restart deployment/backend deployment/frontend
+    Invoke-Kubectl rollout restart deployment/backend deployment/frontend
 
-    Kubectl rollout status statefulset/mysql --timeout=300s
-    Kubectl rollout status deployment/backend --timeout=300s
-    Kubectl rollout status deployment/frontend --timeout=120s
+    Invoke-Kubectl rollout status statefulset/mysql --timeout=300s
+    Invoke-Kubectl rollout status deployment/backend --timeout=300s
+    Invoke-Kubectl rollout status deployment/frontend --timeout=120s
 
     # As in the Makefile: rollout status can report success a moment before a
     # Recreate swap lands, so wait until a request through nginx reaches the
@@ -189,8 +196,8 @@ try {
     switch ($Target) {
         "up"     { Invoke-Up }
         "down"   { Assert-Tools kind; Run kind delete cluster --name $Cluster }
-        "status" { Kubectl get pods,svc,pvc }
-        "logs"   { Kubectl logs -f deployment/backend }
+        "status" { Invoke-Kubectl get "pods,svc,pvc" }
+        "logs"   { Invoke-Kubectl logs -f deployment/backend }
         "test"   { Invoke-Test }
         "smoke"  { Invoke-Smoke }
         "dev"    { Invoke-Dev }

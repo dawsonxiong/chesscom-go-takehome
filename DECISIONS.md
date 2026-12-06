@@ -244,6 +244,9 @@ Copying the invite link reports failure, because the Clipboard API is unavailabl
 - **Host tools kept to the minimum:** the smoke test (bash, curl, jq) runs in an Alpine container attached to
   kind's Docker network and calls the frontend NodePort on the node directly, so it also behaves the same on
   every Docker setup. Unit tests fall back to the Go image.
-- **Verified:** on macOS, the script under PowerShell 7 in a container (parse, help, error paths) and the exact
-  Docker commands it runs (containerised smoke test: 51 checks; tests in the Go image), including a CRLF copy
-  of the smoke script. Not yet run on a Windows machine.
+- **Verified:** `make.ps1` under PowerShell 7 (Linux, in a container with the Docker socket and kind's network)
+  ran `up`, `status`, `smoke` (51 checks) and `test` (Go image) end to end; only `kind load` was stubbed there,
+  because kind cannot stream images into its node from inside a container. The smoke script also passed from a
+  CRLF copy. That run caught two PowerShell traps now fixed: a helper named `Kubectl` called itself (names
+  resolve case-insensitively and functions win over programs, so `Run` now resolves programs only), and an
+  unquoted `pods,svc,pvc` became three arguments. **Not yet run on Windows itself** or on Windows PowerShell 5.1.
