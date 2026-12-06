@@ -7,9 +7,11 @@ CTX     := kind-$(CLUSTER)
 NS      := gogame
 KUBECTL := kubectl --context $(CTX) -n $(NS)
 URL     := http://localhost:8080
+# The dev API has its own port so `make dev` works while the cluster holds 8080.
+DEV_API_PORT := 8081
 
 .DEFAULT_GOAL := help
-.PHONY: help up down prereqs cluster images load deploy wait status logs test smoke dev
+.PHONY: help up down prereqs cluster images load deploy wait status logs test smoke dev dev-prereqs
 
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
@@ -68,5 +70,22 @@ test: ## Run backend unit tests (rules engine)
 smoke: ## Run the end-to-end API check against the running stack
 	./scripts/smoke.sh $(URL)
 
-dev: ## Start MySQL for local development (then: go run ./cmd/server, pnpm dev)
+dev: dev-prereqs ## Run MySQL, the API and the Vite dev server in one go (Ctrl-C stops them)
 	docker compose up -d --wait mysql
+	cd frontend && pnpm install --frozen-lockfile
+	@echo ""
+	@echo "  Open the Local URL Vite prints below (normally http://localhost:5173)."
+	@echo "  API on :$(DEV_API_PORT), MySQL on :3306. Ctrl-C stops both servers."
+	@echo ""
+	cd backend && go build -o bin/server ./cmd/server
+	@# exec so each PID is the server itself; Ctrl-C, or either one exiting, stops both.
+	@trap 'kill $$api $$web 2>/dev/null' INT TERM EXIT; \
+	  (cd backend && PORT=$(DEV_API_PORT) exec ./bin/server) & api=$$!; \
+	  (cd frontend && API_PORT=$(DEV_API_PORT) exec pnpm dev) & web=$$!; \
+	  while kill -0 $$api 2>/dev/null && kill -0 $$web 2>/dev/null; do sleep 1; done
+
+dev-prereqs:
+	@for bin in docker go pnpm; do \
+	  command -v $$bin >/dev/null 2>&1 || { echo "Missing '$$bin'. See README.md > Prerequisites."; exit 1; }; \
+	done
+	@docker info >/dev/null 2>&1 || { echo "Docker is not running. Start Docker Desktop / OrbStack / colima and retry."; exit 1; }

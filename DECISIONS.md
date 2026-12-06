@@ -35,6 +35,7 @@ Fixed by the brief: Docker + Kubernetes, MySQL, Go backend, React + HTML/CSS fro
 
 ### D4. Explicitly out of scope
 Handicap, clocks/time control, undo requests, chat, AI opponent, accounts/ratings. Listed in next steps.
+- *Refinement during build:* undo requests were added once the core game was done (D23).
 
 ## Play mode & identity
 
@@ -132,8 +133,11 @@ Handicap, clocks/time control, undo requests, chat, AI opponent, accounts/rating
 
 ### D16. Visual direction: calm, native-feeling, light and dark
 Originally a moss/indigo light theme with Instrument Sans. Restyled before submission in Apple's design
-language: system font stack (no web font to load), semantic colour tokens with a `prefers-color-scheme: dark`
-variant, borders over shadows, and a warm wood board in both themes.
+language: semantic colour tokens with a `prefers-color-scheme: dark` variant, borders over shadows, and a warm
+wood board in both themes.
+- **Type:** Inter for text and Manrope for headings and large numbers, self-hosted through Fontsource so the
+  fonts ship in the bundle and no request leaves the app. The restyle first used the system font stack;
+  a web font looks the same on every OS. Trade-off: about 75 kB of variable fonts for English text (other scripts load only when used).
 - **Rail, top to bottom:** player plates (opponent on top, you at the bottom; stones captured shown as a lid of
   prisoners), the turn card (one status line, any rule hint, the actions), the move list, then game details.
 - **Resign asks first** in a dialog; a stray click should not end a game. Pass does not, since a single pass
@@ -156,6 +160,9 @@ variant, borders over shadows, and a warm wood board in both themes.
 - **Keyboard play.** The board is focusable; arrow keys move a cursor, Enter plays or toggles a dead group, and the
   cursor position is announced to screen readers. Mouse and keyboard share one cursor.
 - **The tab title says "Your move"** so a player waiting in another tab knows when to come back.
+- **"You play White" when the game starts.** A short label over the board, since a Random seat or a joiner
+  otherwise has to work out their colour from the plates. It never blocks a click, any click dismisses it, and it
+  shows once per game (remembered in `localStorage`), so a reload does not repeat it.
 - **Alternatives:** a confirm-before-placing step (common on mobile Go servers) was skipped; misclicks matter
   less on 9×9 with hover previews, and it adds a tap to every move.
 
@@ -211,7 +218,9 @@ Copying the invite link reports failure, because the Clipboard API is unavailabl
 
 ### D25. SGF export on the server
 - Written by the Go side from the same replay as everything else (`internal/sgf`, FF[4], `RU[Chinese]` as the
-  closest match to area scoring with superko), so a game is exportable by URL, mid-game included.
+  closest match to area scoring with superko), so a finished game is exportable by URL.
+- **Only once the game is over** (409 `game_not_finished` before then). The Download SGF link appears with the
+  result, and every exported record carries one (`RE`).
 - Resume and resign entries are not SGF moves: play simply continues after passes, and resignation goes in RE.
 
 ### D26. Optional player names

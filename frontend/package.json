@@ -9,8 +9,8 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "build": "tsc && vite build",
+    "typecheck": "tsc",
     "preview": "vite preview",
     "lint": "oxlint src"
   },

@@ -29,6 +29,17 @@ MySQL, the API and the web app, and waits until everything is ready. It is safe 
 
 Port 8080 must be free.
 
+### Without Kubernetes (dev servers)
+
+```bash
+make dev
+```
+
+Starts MySQL in Docker, installs the frontend with pnpm, builds and runs the Go API, and runs the Vite dev
+server (`pnpm dev`, hot reload for the frontend); open **http://localhost:5173**. Ctrl-C stops both servers;
+re-run after backend changes. MySQL keeps running for next time (`docker compose down` stops it). Needs Docker,
+Go 1.25+, Node 22 and pnpm (`corepack enable`). The dev API listens on 8081, so it runs alongside `make up`.
+
 ### Other commands
 
 | Command | What it does |
@@ -36,7 +47,6 @@ Port 8080 must be free.
 | `make test` | Rules-engine unit tests (needs Go) |
 | `make smoke` | End-to-end API check against the running stack (needs `curl`, `jq`) |
 | `make status` / `make logs` | Pods and services / tail the API logs |
-| `make dev` | Start MySQL only, for a fast loop: `cd backend && go run ./cmd/server` and `cd frontend && pnpm dev` (http://localhost:5173) |
 
 ## Architecture
 
