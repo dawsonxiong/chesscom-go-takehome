@@ -259,6 +259,8 @@ func errorStatus(err error) (int, string) {
 		return http.StatusConflict, "waiting_for_opponent"
 	case errors.Is(err, ErrStale):
 		return http.StatusConflict, "stale"
+	case errors.Is(err, ErrNotFinished):
+		return http.StatusConflict, "game_not_finished"
 	case errors.Is(err, game.ErrNotActive):
 		return http.StatusConflict, "game_not_active"
 	case errors.Is(err, game.ErrNotScoring):

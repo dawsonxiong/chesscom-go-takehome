@@ -11,9 +11,9 @@ const SIZES = [
 ] as const;
 
 const SIDES: { side: ColorChoice; label: string; note: string }[] = [
-  { side: "black", label: "Black", note: "Black moves first." },
-  { side: "random", label: "Random", note: "Drawn at random when you start." },
-  { side: "white", label: "White", note: "Your opponent moves first." },
+  { side: "black", label: "Black", note: "" },
+  { side: "random", label: "Random", note: "" },
+  { side: "white", label: "White", note: "" },
 ];
 
 /** A miniature grid so players choose a board by seeing it. */

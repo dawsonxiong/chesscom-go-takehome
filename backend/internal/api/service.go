@@ -31,6 +31,7 @@ var (
 	ErrSeatTaken    = errors.New("both seats are taken")
 	ErrWaiting      = errors.New("waiting for an opponent to join")
 	ErrStale        = errors.New("game has moved on; refresh and try again")
+	ErrNotFinished  = errors.New("the game record is available once the game is over")
 )
 
 // Service orchestrates a request: load + lock the game, replay the log through
@@ -254,7 +255,7 @@ func (s *Service) AnswerUndo(ctx context.Context, id, token string, accept bool)
 	})
 }
 
-// SGF exports the game as it stands. Public, like the state itself.
+// SGF exports a finished game. Public, like the state itself.
 func (s *Service) SGF(ctx context.Context, id string) (string, error) {
 	rec, err := s.store.Load(ctx, id)
 	if err != nil {
@@ -263,6 +264,9 @@ func (s *Service) SGF(ctx context.Context, id string) (string, error) {
 	g, err := replay(rec)
 	if err != nil {
 		return "", err
+	}
+	if g.Status() != game.StatusFinished {
+		return "", ErrNotFinished
 	}
 	return sgf.Encode(sgf.Game{
 		Size: g.Size(), Komi: g.Komi(), Date: rec.CreatedAt, Result: g.Result(), Moves: g.Moves(),

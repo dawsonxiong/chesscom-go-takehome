@@ -67,9 +67,7 @@ function hints(s: GameState, me: Color | null): Hint[] {
     return out;
   }
   if (s.status === "waiting" && me) {
-    // Says which colour a "Random" creator was given.
-    const first = me === "black" ? "You move first" : "Black moves first";
-    info(`You play ${name(me)}. ${first} once your opponent joins.`);
+    info(`Send this link to your opponent.`);
   }
   if (s.status !== "active") return out;
   if (s.lastMove?.kind === "pass") {
@@ -411,23 +409,19 @@ export function GamePage() {
           <section className="card details" aria-label="Game details">
             <dl className="details__list">
               <div>
-                <dt>Board</dt>
-                <dd>
-                  {s.size} × {s.size}
-                </dd>
-              </div>
-              <div>
                 <dt>Komi</dt>
                 <dd title="Points White receives for moving second">White +{s.komi}</dd>
               </div>
-              <div>
-                <dt>Game record</dt>
-                <dd>
-                  <a className="details__link" href={api.sgfUrl(s.id)} download>
-                    Download SGF
-                  </a>
-                </dd>
-              </div>
+              {s.status === "finished" && (
+                <div>
+                  <dt>Game record</dt>
+                  <dd>
+                    <a className="details__link" href={api.sgfUrl(s.id)} download>
+                      Download SGF
+                    </a>
+                  </dd>
+                </div>
+              )}
             </dl>
           </section>
         </aside>

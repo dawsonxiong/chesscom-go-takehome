@@ -90,7 +90,7 @@ scripts/smoke.sh       end-to-end HTTP check of every rule the API enforces
   status, move list, score and result, and written to the SGF.
 - **Review:** open any move in the move list (or step with ← and →) to see the board as it was; Esc returns to
   the game. Play continues live meanwhile.
-- **SGF export:** "Download SGF" on the game page, or `GET /api/games/{id}/sgf`, opens in any Go program.
+- **SGF export:** once a game is over, "Download SGF" on the game page, or `GET /api/games/{id}/sgf`, opens in any Go program.
 
 ### Testing
 
