@@ -228,15 +228,23 @@ export function Board({ state, mode, myColor, onPlay, onToggleDead }: Props) {
 
         {/* Grid */}
         <g className="board__grid" aria-hidden="true">
-          {Array.from({ length: size }, (_, i) => {
-            const edge = i === 0 || i === size - 1;
+          {/* Inner lines, then the edge as one rectangle so its corners join cleanly. */}
+          {Array.from({ length: size - 2 }, (_, k) => {
+            const i = k + 1;
             return (
-              <g key={i} className={edge ? "board__line board__line--edge" : "board__line"}>
+              <g key={i} className="board__line">
                 <line x1={pos(0)} y1={pos(i)} x2={pos(size - 1)} y2={pos(i)} />
                 <line x1={pos(i)} y1={pos(0)} x2={pos(i)} y2={pos(size - 1)} />
               </g>
             );
           })}
+          <rect
+            className="board__edge"
+            x={pos(0)}
+            y={pos(0)}
+            width={pos(size - 1) - pos(0)}
+            height={pos(size - 1) - pos(0)}
+          />
           {starPoints(size).map((p) => (
             <circle key={key(p)} className="board__star" cx={pos(p.x)} cy={pos(p.y)} r={3.6} />
           ))}

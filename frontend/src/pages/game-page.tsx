@@ -10,6 +10,7 @@ import {
   type GameState,
 } from "../api";
 import { Board, type BoardMode } from "../components/board";
+import { ColorAnnounce } from "../components/color-announce";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { MoveList } from "../components/move-list";
 import { PlayerPlate } from "../components/player-plate";
@@ -29,7 +30,7 @@ function statusLine(s: GameState, me: Color | null): string {
   const name = (c: Color) => playerName(s, c);
   switch (s.status) {
     case "waiting":
-      if (me) return "Waiting for your opponent to join";
+      if (me) return `Waiting for ${colorName(other(me))}`;
       return `${colorName(openSeat(s))}'s seat is open`;
     case "active":
       if (me === s.toMove) return "Your move";
@@ -279,6 +280,7 @@ export function GamePage() {
             onPlay={g.play}
             onToggleDead={g.toggleDead}
           />
+          <ColorAnnounce state={s} me={me} />
           {reviewing && (
             <div className="review-bar" role="status">
               <span>{at === 0 ? "Start of game" : `Move ${at} of ${total}`}</span>
@@ -324,7 +326,7 @@ export function GamePage() {
             {askedOfMe && (
               <div className="undo-prompt" role="alert">
                 <p>
-                  {name(s.undoRequest!)} asks to undo their last move. Playing a move declines.
+                  {name(s.undoRequest!)} asks to undo their last move.
                 </p>
                 <div className="actions">
                   <button
