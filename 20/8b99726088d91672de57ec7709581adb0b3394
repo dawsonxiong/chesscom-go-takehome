@@ -1,0 +1,22 @@
+DECISIONS.md
+  s_0bebd89adeb29f::t_7cf987992ae2d4 247-252
+scripts/make.ps1
+  s_0bebd89adeb29f::t_5a3a0dbf98ef2a 34-40,47,58,62,103,105-107,200
+  s_0bebd89adeb29f::t_b20919806f38cc 199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "208b99726088d91672de57ec7709581adb0b3394",
+  "prompts": {},
+  "sessions": {
+    "s_0bebd89adeb29f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "65a9d739-ff90-43c1-be0c-a6eba37ed12f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Dawson <dawsonxiong@gmail.com>"
+    }
+  }
+}
