@@ -8,8 +8,16 @@ A real-time, two-player game of Go. Start a game, send the link, play.
 
 ## Run it
 
+macOS or Linux:
+
 ```bash
 make up
+```
+
+Windows, in cmd or PowerShell from the repository root ([details](#windows)):
+
+```powershell
+.\make up
 ```
 
 Then open **http://localhost:8080**. To play both sides yourself, open the game link in a second browser
@@ -21,13 +29,27 @@ MySQL, the API and the web app, and waits until everything is ready. It is safe 
 
 ### Prerequisites
 
-| Tool | Install (macOS) |
-| --- | --- |
-| Docker (Docker Desktop, OrbStack or colima), running | https://docs.docker.com/get-docker/ |
-| kind | `brew install kind` |
-| kubectl | `brew install kubectl` |
+| Tool | macOS | Windows |
+| --- | --- | --- |
+| Docker, running | Docker Desktop, OrbStack or colima | Docker Desktop (WSL 2 backend) |
+| kind | `brew install kind` | `winget install Kubernetes.kind` |
+| kubectl | `brew install kubectl` | `winget install Kubernetes.kubectl` |
 
 Port 8080 must be free.
+
+### Windows
+
+`make.cmd` runs [`scripts/make.ps1`](scripts/make.ps1), a PowerShell version of every Makefile target, with
+the same names (`.\make up`, `.\make down`, `.\make smoke`, ...). It needs nothing beyond the table above:
+
+- It runs on Windows PowerShell 5.1, which ships with Windows. The execution policy is bypassed for that one
+  script only; no setting changes.
+- No `make`, bash, curl or jq on the host: `.\make smoke` runs the smoke test in a small Linux container on
+  kind's Docker network, and `.\make test` uses a Go container when Go is not installed.
+- `.gitattributes` checks every file out with LF line endings, so the shell script and Go sources are byte for
+  byte the same as on macOS.
+
+Inside WSL, the Unix instructions apply as they are.
 
 ### Without Kubernetes (dev servers)
 
@@ -38,14 +60,14 @@ make dev
 Starts MySQL in Docker, installs the frontend with pnpm, builds and runs the Go API, and runs the Vite dev
 server (`pnpm dev`, hot reload for the frontend); open **http://localhost:5173**. Ctrl-C stops both servers;
 re-run after backend changes. MySQL keeps running for next time (`docker compose down` stops it). Needs Docker,
-Go 1.25+, Node 22 and pnpm (`corepack enable`). The dev API listens on 8081, so it runs alongside `make up`.
+Go 1.25+, Node 22 and pnpm (`corepack enable`). The dev API listens on 8081, so it runs alongside `make up`. On Windows, `.\make dev` does the same.
 
 ### Other commands
 
 | Command | What it does |
 | --- | --- |
-| `make test` | Rules-engine unit tests (needs Go) |
-| `make smoke` | End-to-end API check against the running stack (needs `curl`, `jq`) |
+| `make test` | Rules-engine unit tests (needs Go; `.\make test` falls back to Docker) |
+| `make smoke` | End-to-end API check against the running stack (needs `curl`, `jq`; `.\make smoke` runs it in Docker) |
 | `make status` / `make logs` | Pods and services / tail the API logs |
 
 ## Architecture

@@ -1,0 +1,11 @@
+# Check out every text file with LF, on every OS. Without this, Git for Windows
+# converts to CRLF, and scripts/smoke.sh fails in bash ("$'\r': command not
+# found") while gofmt flags every Go file.
+* text=auto eol=lf
+
+# cmd.exe expects CRLF in batch files.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+*.png binary
+*.ico binary

@@ -232,3 +232,18 @@ Copying the invite link reports failure, because the Clipboard API is unavailabl
   rendered as text, so no HTML escaping is involved; the SGF writer escapes `]` and `\`.
 - Stored on the game row (`black_name`, `white_name`, migration 004), not with the seat token, so spectators and
   the SGF see them. No uniqueness or accounts: two players may both be "Alex".
+
+### D27. Windows runs the same stack through PowerShell, not a different setup
+- **What:** `make.cmd` → `scripts/make.ps1`, target for target with the Makefile, plus `.gitattributes` forcing
+  LF so a Windows checkout matches. Docker images, kind and the manifests were already OS-neutral; only the
+  host-side glue was POSIX shell.
+- **Alternatives:** require WSL (works, but is a second environment to set up and explain); require GNU make plus
+  Git Bash (two extra installs, and `make` recipes still assume a POSIX shell); a Go task runner (would make Go a
+  prerequisite for `up`, which today needs only Docker, kind and kubectl).
+- **Why PowerShell 5.1:** it is on every Windows machine. The script stays ASCII and avoids PowerShell 7 syntax.
+- **Host tools kept to the minimum:** the smoke test (bash, curl, jq) runs in an Alpine container attached to
+  kind's Docker network and calls the frontend NodePort on the node directly, so it also behaves the same on
+  every Docker setup. Unit tests fall back to the Go image.
+- **Verified:** on macOS, the script under PowerShell 7 in a container (parse, help, error paths) and the exact
+  Docker commands it runs (containerised smoke test: 51 checks; tests in the Go image), including a CRLF copy
+  of the smoke script. Not yet run on a Windows machine.
